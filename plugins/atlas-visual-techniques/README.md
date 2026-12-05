@@ -30,6 +30,7 @@ Each technique is written up the way the atlas tested it:
 | `typography-layout` | Text fused with images, variable and kinetic type, text reflow (Pretext), editorial single-layer pages, SVG filters, grids with container queries, View Transitions, COLRv1 fonts | 28–38 |
 | `scroll-narrative-interaction` | Pin-and-scrub with CSS scroll timelines and a GSAP fallback, frame sequences and video, physics, live data, sound, terrain, Lottie by code, gyroscope, living worlds | 39–47 |
 | `generative-print-art` | Collage, simulated print, dithering and ASCII, glitch, vectorization, relighting, still-photo motion, torn paper, poster mockups, procedural textures, art-directing image generators | 48–58 |
+| `motion-loops` | Seamless looping backgrounds and shape animations drawn in code for video (behind titles, between AI shots), with a template, a seam/determinism checker and a motion-blurred H.264 renderer; optional generated subject composited on top | 59 (added) |
 
 Each group skill keeps one reference file per family (`references/NN-*.md`), so only the technique
 in use is loaded into context.
@@ -50,8 +51,24 @@ python3 treatments.py photo.jpg out/ --all
 python3 treatments.py --list
 ```
 
+## Motion loops renderer
+
+`skills/motion-loops/scripts/loop.html` is a one-file template: helpers, three palette tones, five
+example loops and a supersampled, motion-blurred frame engine. `render-loop.mjs` checks it and encodes
+it. It needs Node 18+, Playwright and ffmpeg.
+
+```bash
+node render-loop.mjs loop.html --check                 # determinism + seam -> PASS
+node render-loop.mjs loop.html --out loop.mp4          # 12 s, 1920x1080, 24 fps, BT.709
+node render-loop.mjs --qa loop.mp4                     # seam and format check of any MP4
+```
+
 ## Credit
 
 The techniques, measurements and findings come from the *Atlas de técnicas visuais* study at
 design.farolia.org. This plugin restates them in English as instructions for an agent. Machine-specific
 tooling from the original was replaced with portable equivalents.
+
+The `motion-loops` skill restates the method of Scenario's
+[Motion Loops](https://www.scenario.com/explorations/motion-loops/) exploration. Its template, example
+loops and render script are original code written for this plugin.

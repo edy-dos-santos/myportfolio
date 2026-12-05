@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seamless loop</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0b0b; color: #ddd; font: 13px system-ui, sans-serif; }
+  body { display: grid; place-items: center; }
+  canvas { display: block; max-width: 100vw; max-height: 100vh; }
+  nav { position: fixed; left: 8px; bottom: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+  nav a { color: inherit; background: #0008; padding: 3px 7px; border-radius: 4px; text-decoration: none; }
+</style>
+</head>
+<body>
+<canvas id="out" role="img" aria-label="Seamless looping motion graphic"></canvas>
+<nav id="nav" hidden></nav>
+<script>
+// One seamless loop per page, drawn by code as a pure function of time.
+//   Preview:  open this file in a browser.  ?loop=<id>  ?tone=dark|accent|light  ?t=3 (freeze)
+//             ?w=1080&h=1920 (size)  ?overlay=subject.png (a cut-out PNG in this folder)
+//   Render:   node render-loop.mjs loop.html --check | --stills dir --at 0,3,6,9 | --out loop.mp4
+
+// 1 · Settings. Every period used in a loop must divide LOOP: 1, 1.5, 2, 3, 4, 6 or 12 s.
+const LOOP = 12;
+const BRAND = { accent: '#FF6A3D', ink: '#111014', paper: '#F4F1EA', card: '#17161B' };
+
+// 2 · Helpers. Pure: the same t always gives the same frame.
+const M = (() => {
+  const TAU = Math.PI * 2;
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const fract = x => x - Math.floor(x);
+  const mod = (x, m) => ((x % m) + m) % m;
+  const smoothstep = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+  const phase = (t, period = LOOP, offset = 0) => fract((t + offset) / period);   // 0..1 in a cycle
+  const win = (p, a, b) => clamp((p - a) / (b - a));                              // 0 before a, 1 after b
+  const ease = {
+    linear: k => k,
+    inOutSine: k => (1 - Math.cos(Math.PI * k)) / 2,
+    inCubic: k => k * k * k,
+    outCubic: k => 1 - (1 - k) ** 3,
+    inOutCubic: k => (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2),
+    outExpo: k => (k >= 1 ? 1 : 1 - 2 ** (-10 * k)),
+    inBack: (k, s = 1.70158) => (s + 1) * k ** 3 - s * k * k,
+    outBack: (k, s = 1.70158) => 1 + (s + 1) * (k - 1) ** 3 + s * (k - 1) ** 2,
+    // damped spring 0 -> 1, forced to exactly 1 at k = 1 so a cycle can close
+    spring: (k, zeta = 0.35, freq = 3) => {
+      if (k <= 0) return 0; if (k >= 1) return 1;
+      const w = TAU * freq, wd = w * Math.sqrt(1 - zeta * zeta);
+      const v = 1 - Math.exp(-zeta * w * k) * (Math.cos(wd * k) + (zeta * w / wd) * Math.sin(wd * k));
+      return lerp(v, 1, smoothstep(0.85, 1, k));
+    },
+  };
+  // integer hash -> [0,1): the only source of variety (never Math.random, Date or carried state)
+  const rand = (i, salt = 0) => {
+    let h = Math.imul((i | 0) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul((salt | 0) + 0x632be5ab, 0xc2b2ae35);
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+    return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+  };
+  // smooth wander that repeats every `period` seconds (sines on a circle, integer harmonics)
+  const loopNoise = (t, seed = 0, period = LOOP, octaves = 3) => {
+    let v = 0, a = 1, n = 0;
+    for (let o = 1; o <= octaves; o++) { v += a * Math.sin(TAU * o * t / period + TAU * rand(seed, o)); n += a; a *= 0.5; }
+    return v / n;
+  };
+  const toRgb = c => {
+    if (c.startsWith('rgb')) return c.slice(c.indexOf('(') + 1, -1).split(',').slice(0, 3).map(Number);
+    let h = c.slice(1); if (h.length === 3) h = [...h].map(x => x + x).join('');
+    const n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255];
+  };
+  const rgba = (c, a = 1) => `rgba(${toRgb(c).join(',')},${a})`;          // reads hex AND rgb()
+  const mix = (c1, c2, k) => { const a = toRgb(c1), b = toRgb(c2); return `rgb(${a.map((v, i) => Math.round(lerp(v, b[i], k))).join(',')})`; };
+  const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TAU); };
+  const poly = (ctx, x, y, r, n, rot = 0) => {
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) { const a = rot + i / n * TAU - Math.PI / 2; ctx.lineTo(x + r * Math.cos(a), y + r * Math.sin(a)); }
+    ctx.closePath();
+  };
+  // camera at origin looking down +z, y up: divide by z ONCE, here
+  const proj = (x, y, z, f, cx, cy) => [cx + f * x / z, cy - f * y / z, f / z];
+  return { LOOP, TAU, clamp, lerp, fract, mod, smoothstep, phase, win, ease, rand, loopNoise, rgba, mix, circle, poly, proj };
+})();
+
+// Three tones from one brand colour. Loops use only P.* colours.
+function palette(tone) {
+  const { accent: A, ink, paper, card } = BRAND, P = { accent: A, ink, paper };
+  if (tone === 'accent') return Object.assign(P, { bg: A, fg: ink, fg2: paper, mid: M.mix(A, ink, 0.35) });
+  if (tone === 'light') return Object.assign(P, { bg: paper, fg: ink, fg2: A, mid: M.mix(paper, ink, 0.25) });
+  return Object.assign(P, { bg: card, fg: A, fg2: paper, mid: M.mix(card, A, 0.35) });
+}
+
+// 3 · Loops. draw(ctx, w, h, t, P): ctx is already filled with P.bg; t is in [0, LOOP).
+//     Sizes from u = h / 100, counts from w, so it holds at 16:9, 9:16, 1:1 and thumbnail size.
+const LOOPS = [];
+const loop = (id, name, kind, draw) => LOOPS.push({ id, name, kind, draw });
+
+// Background · diagonal bands that scroll one whole repeat per 3 s, with a surge from warped time.
+loop('surge-stripes', 'Surge stripes', 'background', (ctx, w, h, t, P) => {
+  const { TAU, phase, rgba } = M, u = h / 100, sp = 12 * u;
+  const tw = t + 0.5 * Math.sin(TAU * t / 6);          // tw(t + 12) = tw(t) + 12; 0.5·TAU/6 < 1 so never backwards
+  const off = phase(tw, 3) * sp * 4;                     // one whole PATTERN (4 stripes) per 3 s, not one stripe
+  ctx.save(); ctx.translate(w / 2, h / 2); ctx.rotate(-0.42);
+  const R = Math.hypot(w, h) / 2 + sp;
+  for (let x = -R - 5 * sp; x < R + sp; x += sp) {
+    const k = Math.round((x + R) / sp);
+    ctx.fillStyle = k % 4 === 0 ? P.fg2 : rgba(P.fg, 0.85);
+    ctx.fillRect(x + off, -R, sp * 0.42, 2 * R);
+  }
+  ctx.restore();
+});
+
+// Background · a dot grid with a travelling wave; position is the phase offset.
+loop('dot-wave', 'Dot wave', 'background', (ctx, w, h, t, P) => {
+  const { TAU, rgba } = M, u = h / 100, sp = 5 * u;
+  const cols = Math.ceil(w / sp) + 1, rows = Math.ceil(h / sp) + 1;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const x = i * sp, y = j * sp;
+    const s = Math.sin(TAU * t / 4 - x / w * 5 - y / h * 3);       // period 4 divides 12
+    const r = (0.35 + 0.65 * (0.5 + 0.5 * s)) * 1.3 * u;
+    ctx.fillStyle = s > 0.92 ? P.fg2 : rgba(P.fg, 0.35 + 0.65 * (0.5 + 0.5 * s));
+    M.circle(ctx, x, y, r); ctx.fill();
+  }
+});
+
+// Background · hidden-line ridgelines streaming toward the camera (terrain, not wire clutter).
+loop('ridgelines', 'Ridgelines', 'background', (ctx, w, h, t, P) => {
+  const { phase, rgba, smoothstep, clamp, mod, rand, TAU } = M, u = h / 100;
+  const per = 0.5, rowsPerLoop = LOOP / per;             // 24 distinct rows exist; fade out before depth 24
+  const p = phase(t, per), n0 = Math.floor(t / per);
+  const cx = w / 2, hor = h * 0.36, f = h * 0.9, camY = 1.2;
+  const height = (x, row) => {                           // terrain height for a world row (wraps every loop)
+    const r = mod(row, rowsPerLoop);
+    let v = 0;
+    for (let o = 1; o <= 3; o++) v += Math.sin(x * 0.55 * o + TAU * rand(r, o)) / o * (0.45 + 0.55 * rand(r, o + 9));
+    return 0.55 * v * (0.4 + 0.6 * smoothstep(0, 2.5, Math.abs(x)));   // a valley down the middle
+  };
+  for (let k = 22; k >= 0; k--) {                         // far to near
+    const z = k + 1 - p; if (z < 0.6) continue;
+    const row = n0 + k;
+    const a = (1 - smoothstep(12, 21, z)) * clamp((z - 0.6) * 2);
+    ctx.beginPath();
+    const xs = 64, half = (w / 2) * z / f + 1;
+    for (let s = 0; s <= xs; s++) {
+      const x = -half + 2 * half * s / xs;
+      const y = hor + f * (camY - height(x, row)) / z;
+      s ? ctx.lineTo(cx + f * x / z, y) : ctx.moveTo(cx + f * x / z, y);
+    }
+    ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
+    ctx.fillStyle = P.bg; ctx.fill();                    // hide the rows behind
+    ctx.strokeStyle = rgba(P.fg, a); ctx.lineWidth = Math.max(0.15 * u, 0.6 * u / Math.sqrt(z)); ctx.stroke();
+  }
+});
+
+// Shape · a ball with anticipation, squash and stretch, overshoot, a hold at the loop point and a contact shadow.
+loop('bounce', 'Bounce', 'shape', (ctx, w, h, t, P) => {
+  const { phase, win, ease, lerp, smoothstep, rgba, circle } = M, u = h / 100;
+  const p = phase(t, 3, 2.85);                            // offset: t = 0 (= 12) lands at p = 0.95, inside the rest
+  const crouch = ease.inOutSine(win(p, 0, 0.12)) * (1 - win(p, 0.12, 0.16));   // anticipation
+  const k = win(p, 0.14, 0.62), inAir = k > 0 && k < 1;
+  const air = 4 * k * (1 - k);                            // parabola: 0 -> 1 -> 0
+  const stretch = inAir ? Math.abs(1 - 2 * k) * smoothstep(0, 0.06, k) * smoothstep(0, 0.06, 1 - k) : 0;
+  const impact = p >= 0.62 ? 1 - ease.spring(win(p, 0.62, 0.9), 0.3, 2.5) : 0; // squash that rings out to exactly 0
+  const sy = 1 - 0.25 * crouch + 0.2 * stretch - 0.3 * impact;
+  const sx = 1 / Math.pow(sy, 0.75);                      // keep the volume
+  const r = 12 * u, ground = h * 0.74, y = ground - air * 30 * u;   // subject ~ 30-45 % of h
+  ctx.fillStyle = rgba(P.bg === P.card ? P.paper : P.ink, lerp(0.22, 0.06, air));   // contact shadow
+  ctx.beginPath(); ctx.ellipse(w / 2, ground + 1.2 * u, r * lerp(1.15, 0.5, air) * sx, 1.6 * u, 0, 0, M.TAU); ctx.fill();
+  ctx.save(); ctx.translate(w / 2, y); ctx.scale(sx, sy); ctx.translate(0, -r);   // scale from the contact point
+  ctx.fillStyle = P.fg; circle(ctx, 0, 0, r); ctx.fill();
+  ctx.fillStyle = P.fg2; circle(ctx, -0.3 * r, -0.35 * r, 0.16 * r); ctx.fill();
+  ctx.restore();
+});
+
+// Shape · a hexagon that turns 1/6 of a turn per beat (symmetry: looks like a full turn), with a pop.
+loop('hex-beat', 'Hex beat', 'shape', (ctx, w, h, t, P) => {
+  const { phase, win, ease, poly, rgba, TAU, rand } = M, u = h / 100;
+  const beat = 1.5, p = phase(t, beat), n = Math.floor(t / beat);
+  const turn = ease.outBack(win(p, 0.05, 0.45));
+  const rot = (n + turn) * TAU / 6;                       // 8 beats x 1/6 turn = 4/3 turn; 6-fold symmetry closes it
+  const pop = Math.sin(Math.PI * win(p, 0.05, 0.3));
+  const R = 17 * u * (1 + 0.06 * pop);
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = rgba(P.fg, 0.35); ctx.lineWidth = 0.5 * u;
+  for (let i = 0; i < 6; i++) {                          // rings follow through late, but each still ends on a 1/6 turn
+    const ri = (n + ease.outBack(win(p, 0.05 + 0.05 * i, 0.45 + 0.05 * i))) * TAU / 6;
+    poly(ctx, w / 2, h / 2, R * (1.5 + 0.25 * i + 0.08 * Math.sin(TAU * (t / 6 - i / 6))), 6, ri); ctx.stroke();
+  }
+  ctx.fillStyle = P.fg; poly(ctx, w / 2, h / 2, R, 6, rot); ctx.fill();
+  ctx.fillStyle = P.fg2; poly(ctx, w / 2, h / 2, R * 0.38 * (1 - 0.3 * pop), 6, -rot); ctx.fill();
+  for (let i = 0; i < 12; i++) {                          // a burst of sparks on every beat
+    const a = TAU * i / 12 + rot, d = R * (1.2 + 0.9 * ease.outCubic(win(p, 0.05, 0.5)));
+    const fade = 1 - win(p, 0.25, 0.6);
+    if (fade <= 0) continue;
+    ctx.fillStyle = rgba(P.fg2, fade); M.circle(ctx, w / 2 + d * Math.cos(a), h / 2 + d * Math.sin(a), (0.6 + 0.6 * rand(i, n % 8)) * u); ctx.fill();
+  }
+});
+
+// 4 · Optional cut-out subject over the loop (?overlay=subject.png), on the loop's clock.
+function drawOverlay(ctx, w, h, t, P, img) {
+  const { TAU, phase, rgba } = M, u = h / 100;
+  const s = Math.min(56 * u / img.height, w * 0.5 / img.width), iw = img.width * s, ih = img.height * s;
+  const bob = Math.sin(TAU * phase(t, 3)), tilt = 0.02 * Math.sin(TAU * phase(t, 6, 0.75));
+  const cx = w / 2, cy = h * 0.47 - 2.2 * u * bob, lift = 0.5 + 0.5 * bob;
+  ctx.fillStyle = P.bg === P.card ? rgba(P.paper, 0.12 - 0.05 * lift) : rgba(P.ink, 0.22 - 0.08 * lift);
+  ctx.beginPath(); ctx.ellipse(cx, h * 0.47 + ih / 2 + 6 * u, iw * (0.32 - 0.05 * lift), 1.6 * u, 0, 0, TAU); ctx.fill();
+  ctx.translate(cx, cy); ctx.rotate(tilt); ctx.drawImage(img, -iw / 2, -ih / 2, iw, ih);
+}
+
+// 5 · Engine: preview, supersampling, motion blur, and the hooks render-loop.mjs calls.
+(() => {
+  const Q = new URLSearchParams(location.search), RENDER = Q.has('render');
+  const W = +(Q.get('w') || 1920), H = +(Q.get('h') || 1080);
+  const SS = Math.max(1, Math.round(+(Q.get('ss') || (RENDER ? 2 : 1))));
+  const P = palette(Q.get('tone') || 'dark');
+  const def = Q.has('loop') ? LOOPS.find(l => l.id === Q.get('loop')) : LOOPS[0];
+  if (!def) { window.__error = `no loop with id ${Q.get('loop')}; have ${LOOPS.map(l => l.id).join(', ')}`; throw new Error(window.__error); }
+
+  const out = document.getElementById('out'); out.width = W; out.height = H;
+  const work = document.createElement('canvas'); work.width = W * SS; work.height = H * SS;
+  const wctx = work.getContext('2d', { willReadFrequently: true });
+  const octx = out.getContext('2d', { willReadFrequently: true });
+  let overlay = null;
+
+  // One sharp frame. Time wraps, so a shutter straddling 0 samples the END of the loop:
+  // the blur is continuous across the seam. wrap=false is for the "frame at LOOP = frame at 0" test.
+  function renderAt(t, wrap = true) {
+    const tt = wrap ? M.mod(t, LOOP) : t;
+    wctx.setTransform(SS, 0, 0, SS, 0, 0);
+    wctx.fillStyle = P.bg; wctx.fillRect(0, 0, W, H);
+    wctx.save(); def.draw(wctx, W, H, tt, P); wctx.restore();
+    if (overlay) { wctx.save(); drawOverlay(wctx, W, H, tt, P, overlay); wctx.restore(); }
+  }
+  // Output frame: `samples` sub-frames across `shutter` × one frame (0.5 = 180°), centred on t,
+  // averaged in float and box-downsampled by SS.
+  let acc = null;
+  function frame(t, fps = 24, samples = 8, shutter = 0.5, wrap = true) {
+    if (samples <= 1 && SS === 1) { renderAt(t, wrap); octx.drawImage(work, 0, 0); return; }
+    if (!acc) acc = new Float32Array(W * H * 4); else acc.fill(0);
+    const sw = work.width;
+    for (let s = 0; s < samples; s++) {
+      const off = samples === 1 ? 0 : (s + 0.5) / samples - 0.5;
+      renderAt(t + off * shutter / fps, wrap);
+      const d = wctx.getImageData(0, 0, sw, work.height).data;
+      for (let y = 0; y < H; y++) for (let yy = 0; yy < SS; yy++) {
+        let si = ((y * SS + yy) * sw) * 4, di = y * W * 4;
+        for (let x = 0; x < W; x++, di += 4) for (let xx = 0; xx < SS; xx++, si += 4) {
+          acc[di] += d[si]; acc[di + 1] += d[si + 1]; acc[di + 2] += d[si + 2]; acc[di + 3] += d[si + 3];
+        }
+      }
+    }
+    const img = octx.createImageData(W, H), o = img.data, n = samples * SS * SS;
+    for (let i = 0; i < o.length; i++) o[i] = acc[i] / n + 0.5;
+    octx.putImageData(img, 0, 0);
+  }
+
+  function preview() {
+    const nav = document.getElementById('nav'); nav.hidden = false;
+    for (const l of LOOPS) { const a = document.createElement('a'); const q = new URLSearchParams(Q); q.set('loop', l.id); a.href = '?' + q; a.textContent = l.name; nav.append(a); }
+    const fixed = Q.has('t') ? +Q.get('t') : null;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const start = performance.now();          // the preview clock only; loops never read it
+    const tick = now => {
+      renderAt(fixed ?? (reduce ? 0 : (now - start) / 1000));
+      octx.drawImage(work, 0, 0, W, H);
+      if (fixed === null && !reduce) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  const loadOverlay = () => new Promise(res => {
+    const src = Q.get('overlay'); if (!src) return res();
+    const img = new Image();
+    img.onload = () => { overlay = img; res(); };
+    img.onerror = () => { window.__error = `could not load overlay ${src}`; res(); };
+    img.src = src;
+  });
+
+  Promise.all([document.fonts.ready, loadOverlay()]).then(() => {
+    window.__loop = { loop: LOOP, width: W, height: H, id: def.id, name: def.name, kind: def.kind, overlay: !!overlay, ids: LOOPS.map(l => l.id) };
+    window.__frame = frame;
+    if (RENDER) frame(+(Q.get('t') || 0), 24, 1); else preview();
+    window.__ready = true;
+  });
+})();
+</script>
+</body>
+</html>

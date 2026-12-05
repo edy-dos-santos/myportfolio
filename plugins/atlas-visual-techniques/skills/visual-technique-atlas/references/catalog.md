@@ -1,4 +1,4 @@
-# Catalog of the 58 families
+# Catalog of the 58 families (+1 added)
 
 Columns: **message**, meaning what the technique does for the content; **tier** (light, strong or
 spectacular), weight measured in the Atlas demo, run mode, and what it needs. "On interaction" means
@@ -32,6 +32,7 @@ Reference files live in the group skill named in each heading:
 | "Era and craft of print" | 49, 55, 56 |
 | "Who is doing what" (agents, status) | 47 |
 | "Physical gesture" (phone in hand) | 46 |
+| "Designed, calm motion behind a title or between AI shots" | 59 |
 
 ## 1 · Image, volume and depth (`image-depth-3d`)
 
@@ -115,3 +116,12 @@ Reference files live in the group skill named in each heading:
 | 56 | Poster mockup on a wall | The piece in context before it exists | spectacular · ~360 KB · WebGL2 |
 | 57 | Procedural textures (paper, concrete, wood) | Surfaces without photographing anything | strong · ~80 KB · WebGL2 |
 | 58 | Art direction when commissioning images | The difference between a one-line ask and a direction | light · n/a (process) |
+
+## 6 · Motion for video (`motion-loops`, added, not part of the Atlas)
+
+From Scenario's *Motion Loops* exploration (80 code-drawn loops). The method is restated in the skill
+with an original template and a check/render script.
+
+| # | Family | Message | Tier · weight · mode · needs |
+|---|---|---|---|
+| 59 | Seamless motion loops in code (backgrounds and shape animations) | Designed motion that never warps, loops with no seam and rebrands with one colour | light–strong · one HTML file, no library · canvas 2D, pure function of time · MP4 via headless Chromium + ffmpeg |

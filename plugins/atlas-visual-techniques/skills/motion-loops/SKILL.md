@@ -1,0 +1,106 @@
+---
+name: motion-loops
+description: Make seamless looping motion graphics in code, such as backgrounds behind titles, filler for the dead seconds between AI video shots, bumpers, lower-third beds and shape animations, in brand colours and at any aspect ratio. Each loop is a Canvas 2D pure function of time whose periods all divide the loop length, so it closes with no seam and never warps or flickers. Includes a one-file template with easing, deterministic noise, palette tones and a motion-blurred supersampled renderer. A Node script checks determinism and the loop seam, renders stills, and encodes a 12-second 24 fps H.264 BT.709 MP4 with QA. Also covers compositing a generated cut-out or alpha video subject over the loop. Use for "seamless loop", "looping background", "motion background", "shape animation", "loop for video", "animated backdrop" or "bumper".
+---
+
+# Seamless motion loops in code
+
+A loop is `draw(ctx, w, h, t, P)`: it paints the frame at `t` seconds and depends on nothing else.
+Every motion in it repeats on a period that divides the loop length (12 s), so the frame at 12 s is
+the frame at 0 s and the clip loops with no seam. Nothing is generated. Changing one colour rebrands
+the loop, and the same code renders at 16:9, 9:16 or 1:1.
+
+**Says:** "designed motion". It gives a clean, controllable bed for titles and AI shots. Video
+models can't give you that: a generated clip's last frame almost never meets its first, and fine lines
+shimmer.
+**Tier:** light to strong. A loop is a few dozen lines, one HTML file with no library. On the web it
+runs as a live `<canvas>` (or ships as the MP4) at 0 fps under reduced motion. Rendering 12 s at
+1920×1080 with 8 blur samples at 2× took 3 min 40 s in headless Chromium. The busiest example's CRF 16
+master is 8.4 MB; its web encode (CRF 26) is 2.5 MB.
+
+Method credit: the Scenario "Motion Loops" exploration (80 loops written by agents against one shared
+spec, see scenario.com/explorations/motion-loops). This skill restates that method; the template,
+example loops and script here are original.
+
+## Quick reference
+
+```bash
+cp scripts/loop.html my-loop.html          # helpers, palette, 5 example loops, renderer
+# open it in a browser: live preview, ?loop=<id> ?tone=dark|accent|light ?t=3 (freeze) ?w=1080&h=1920
+node scripts/render-loop.mjs my-loop.html --check                     # determinism + seam -> PASS
+node scripts/render-loop.mjs my-loop.html --stills look --at 0,0.75,1.5,2.25,11.95
+node scripts/render-loop.mjs my-loop.html --out loop.mp4              # 12 s, 1920x1080, 24 fps
+node scripts/render-loop.mjs my-loop.html --loop bounce --width 1080 --height 1920 --out v.mp4
+node scripts/render-loop.mjs --qa loop.mp4 composite.mp4              # any MP4: format + seam
+```
+
+Requirements:
+- Node 18+, Playwright with a Chromium, and ffmpeg/ffprobe.
+- The renderer refuses to encode a loop that doesn't print `PASS`. `--ignore-seam` is only for a
+  cut designed to sit at the loop point.
+- Existing files are never overwritten without `--force`.
+
+## The six rules
+
+| Rule | Why |
+|---|---|
+| Every period divides the loop: 1, 1.5, 2, 3, 4, 6 or 12 s. Use `M.phase(t, period, offset)` | the frame at 12 s equals the frame at 0 s |
+| Scrolls move a **whole pattern repeat** per period (the full colour pattern, not one stripe) | a fractional repeat jumps at the seam |
+| Variety only from `M.rand(i, salt)`: no `Math.random`, `Date`, `performance.now` or state between frames | motion blur and the checks render frames out of order |
+| Sizes from `u = h / 100`, counts from `w` | holds at 16:9, 9:16, 1:1 and as a thumbnail |
+| Colours only from `P` (`bg fg fg2 mid accent paper ink`), three tones per brand colour | rebrand with one value, and fix contrast by switching tone |
+| Ease everything with anticipation, overshoot and holds; constant speed only for scrolls and streams | designed, not mechanical, motion |
+
+## Workflow
+
+1. **Brief:** what the loop sits behind (a title, a lower third, a gap between shots), the aspect
+   ratios, the brand colour, and background (full bleed, never fully still) or shape (one subject
+   at 30–45% of the height, room around it, may hold).
+2. **Pick a pattern** from [references/loop-recipes.md](references/loop-recipes.md) and write one
+   `loop(id, name, kind, draw)` in a copy of the template. Close the loop with the patterns in
+   [references/loop-craft.md](references/loop-craft.md): whole-repeat scrolls, streams, warped time,
+   periodic noise, windows and springs that end where they began.
+3. **Check:** `--check` must say `PASS`. A `SEAM JUMP` means a period doesn't divide 12, a scroll is
+   fractional, or a cycle ends somewhere other than where it began. `NOT DETERMINISTIC` means
+   randomness or state.
+4. **Review like footage:** take stills inside one cycle and on both sides of the loop point
+   (`--at 11.9,11.95,0,0.05`), check each tone and aspect ratio, and look at the thumbnail size.
+5. **Render** with `--out`. The script re-checks the encoded file (seam step against the steps
+   around it, plus single-frame jumps). Settings and their reasons are in
+   [references/render-and-qa.md](references/render-and-qa.md).
+6. **Subject (optional):** a cut-out PNG drawn on the loop's clock (`--params "overlay=subject.png"`)
+   keeps the motion blur and the composite still loops. An AI video shot of the subject goes on top
+   with ffmpeg. See [references/subject-compositing.md](references/subject-compositing.md).
+7. **Hand over** the HTML (still editable), the MP4, the stills and any composite.
+
+## Common mistakes
+
+- Crossfading the ends to hide a seam. Fix the period instead.
+- Scrolling one stripe per period when every fourth stripe is coloured. The pattern repeats every
+  four stripes, so move four.
+- A streaming field (rows toward the camera) with per-row randomness. Only (rows moved per loop)
+  distinct rows exist, so seed rows with `mod(row, rowsPerLoop)` and fade out before that depth.
+- A symmetric shape turned by a fraction that isn't a multiple of its symmetry. A hexagon closes
+  after any multiple of 1/6 turn, and each follow-through ring must also land on one.
+- A spring or shake still moving at the cycle end. It must reach exactly 0. Put the loop point inside
+  a hold (offset the phase).
+- A wireframe mesh reads as clutter. Hidden-line ridgelines (fill under each row, draw far to near)
+  read as terrain.
+- Dividing by depth twice: project once with `M.proj`.
+- Strobing on fast moves: 8 blur samples aren't enough for a whole-frame push. Raise `--samples`.
+- `ctx.filter` blur: it's slow and differs between browsers. Use radial gradients for glows.
+- Thin saturated lines smear under 4:2:0 chroma. Thicken them rather than raising the bitrate.
+- Canvas text drawn before the web font loads. Await `document.fonts.load(...)` first.
+- An overlay image opened from `file://` taints the canvas when pixels are read back. The script
+  serves the folder over local HTTP.
+- VP9 alpha lost in compositing: put `-c:v libvpx-vp9` **before** `-i shot.webm`.
+- Using a video model to make the loop itself. Keep the loop in code, and use generation only for
+  the subject.
+
+## Accessibility and web use
+
+Live on a page, the canvas is decorative (`aria-hidden`, or `role="img"` with a label when it
+carries meaning). Pause it off-screen with `IntersectionObserver`. Under `prefers-reduced-motion`,
+show the frame at `t = 0`; the template's preview already does this. Shipped as video, use
+`muted playsinline loop` with a poster, and don't autoplay under reduced motion. The
+`visual-technique-atlas` shared patterns apply.

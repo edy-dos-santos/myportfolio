@@ -10,7 +10,7 @@
     {
       "name": "atlas-visual-techniques",
       "source": "./plugins/atlas-visual-techniques",
-      "description": "Router and five group skills that cover 58 advanced web visual techniques (3D from photos, GPU shaders, kinetic and editorial type, scroll narrative, simulated print and generative art), each with a recipe, pitfalls, budget and fallbacks."
+      "description": "Router and six group skills that cover 58 advanced web visual techniques (3D from photos, GPU shaders, kinetic and editorial type, scroll narrative, simulated print and generative art) plus seamless code-drawn motion loops for video, each with a recipe, pitfalls, budget and fallbacks."
     }
   ]
 }

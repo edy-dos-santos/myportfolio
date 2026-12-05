@@ -1,6 +1,6 @@
 ---
 name: visual-technique-atlas
-description: Choose and plan an advanced web visual technique by what it should communicate, then hand off to the right group skill. Use when someone wants a page, landing, portfolio, editorial story, product page or art piece to feel premium, award-level, "Awwwards-style", immersive or experimental; asks "what effect should I use", "how do studios do X", or wants a WebGL, WebGPU, shader, scroll-driven, kinetic-type, 3D-from-photo or generative-print treatment. Covers 58 technique families with weight tiers, fallbacks and licensing traps.
+description: Choose and plan an advanced web visual technique by what it should communicate, then hand off to the right group skill. Use when someone wants a page, landing, portfolio, editorial story, product page or art piece to feel premium, award-level, "Awwwards-style", immersive or experimental; asks "what effect should I use", "how do studios do X", or wants a WebGL, WebGPU, shader, scroll-driven, kinetic-type, 3D-from-photo or generative-print treatment, or a seamless motion loop for video. Covers 58 technique families plus seamless code-drawn motion loops, with weight tiers, fallbacks and licensing traps.
 ---
 
 # Visual technique atlas (router)
@@ -36,6 +36,7 @@ message** ("says *this exists and has a body*", "says *come in here*"). Pick by 
    | Type, page and transparency | `typography-layout` | 28–38 |
    | Time, scroll and narrative | `scroll-narrative-interaction` | 39–47 |
    | Art with what we have (print, glitch, collage) | `generative-print-art` | 48–58 |
+   | Motion for video (added from Scenario's Motion Loops) | `motion-loops` | 59 |
 4. **Apply the shared engineering contract** in `references/shared-patterns.md` to every build. It
    covers drawing only on change, a pure `render(p)`, the fallback ladder, reduced motion, DPR caps,
    mobile layout, contrast, and how to measure. These rules repeat in almost every family's pitfalls,
