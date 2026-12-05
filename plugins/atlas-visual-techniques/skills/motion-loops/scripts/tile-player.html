@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tile player</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0b0b; color: #ddd; font: 13px system-ui, sans-serif; }
+  body { display: grid; place-items: center; }
+  canvas { display: block; max-width: 100vw; max-height: 100vh; }
+  select { position: fixed; left: 8px; bottom: 8px; }
+</style>
+</head>
+<body>
+<canvas id="out" role="img" aria-label="Seamless looping motion graphic"></canvas>
+<script>
+// Plays loops written in the tile('<id>', { name, draw(ctx, w, h, t, P) }) form on the M.* helpers
+// (Scenario's Motion Loops format), with the same engine and render hooks as loop.html.
+//   ?lib=<path to lib.js>  ?tiles=<comma list of tile files>   (defaults: ../reference-loops/tiles/…)
+//   ?loop=<id>  ?tone=dark|accent|light  ?accent=%23FF5A1F  ?t=3  ?w=1080&h=1920  ?render (used by the script)
+// Render from the skill folder so ../reference-loops is served:
+//   node scripts/render-loop.mjs scripts/tile-player.html --root . --loop bg.perspective-floor --check
+const Q = new URLSearchParams(location.search);
+const LIB = Q.get('lib') || '../reference-loops/tiles/lib.js';
+const FILES = (Q.get('tiles') || ['bg/depth', 'bg/dots', 'bg/lines', 'bg/minimal', 'bg/shapes',
+  'sh/bounce', 'sh/burst', 'sh/draw', 'sh/morph', 'sh/rhythm'].map(f => `../reference-loops/tiles/${f}.js`).join(',')).split(',');
+
+const load = src => new Promise((res, rej) => {
+  const s = document.createElement('script'); s.src = src; s.onload = res;
+  s.onerror = () => rej(new Error(`could not load ${src}`)); document.head.append(s);
+});
+
+(async () => {
+  try { await load(LIB); for (const f of FILES) await load(f); }
+  catch (e) { window.__error = e.message; throw e; }
+  const LOOP = M.LOOP;
+  const BRAND = { accent: Q.get('accent') || '#5CC8FF', ink: '#0F0F0F', paper: '#F2EFE9', card: '#161616' };
+  const tone = Q.get('tone') || 'dark';
+  const P = (() => {
+    const { accent: A, ink, paper, card } = BRAND, base = { accent: A, ink, paper };
+    if (tone === 'accent') return { ...base, bg: A, fg: ink, fg2: paper, mid: M.mixColor(A, ink, 0.35) };
+    if (tone === 'light') return { ...base, bg: paper, fg: ink, fg2: A, mid: M.mixColor(paper, ink, 0.25) };
+    return { ...base, bg: card, fg: A, fg2: paper, mid: M.mixColor(card, A, 0.35) };
+  })();
+  const ids = Object.keys(TILES);
+  const def = TILES[Q.get('loop') || ids[0]];
+  if (!def) { window.__error = `no tile ${Q.get('loop')}; have ${ids.length}: ${ids.join(', ')}`; throw new Error(window.__error); }
+
+  const RENDER = Q.has('render');
+  const W = +(Q.get('w') || 1920), H = +(Q.get('h') || 1080);
+  const SS = Math.max(1, Math.round(+(Q.get('ss') || (RENDER ? 2 : 1))));
+  const out = document.getElementById('out'); out.width = W; out.height = H;
+  const work = document.createElement('canvas'); work.width = W * SS; work.height = H * SS;
+  const wctx = work.getContext('2d', { willReadFrequently: true });
+  const octx = out.getContext('2d', { willReadFrequently: true });
+
+  function renderAt(t, wrap = true) {
+    const tt = wrap ? M.mod(t, LOOP) : t;
+    wctx.setTransform(SS, 0, 0, SS, 0, 0);
+    wctx.fillStyle = P.bg; wctx.fillRect(0, 0, W, H);
+    wctx.save(); wctx.beginPath(); def.draw(wctx, W, H, tt, P); wctx.restore();
+  }
+  let acc = null;
+  function frame(t, fps = 24, samples = 8, shutter = 0.5, wrap = true) {
+    if (samples <= 1 && SS === 1) { renderAt(t, wrap); octx.drawImage(work, 0, 0); return; }
+    if (!acc) acc = new Float32Array(W * H * 4); else acc.fill(0);
+    const sw = work.width;
+    for (let s = 0; s < samples; s++) {
+      renderAt(t + (samples === 1 ? 0 : (s + 0.5) / samples - 0.5) * shutter / fps, wrap);
+      const d = wctx.getImageData(0, 0, sw, work.height).data;
+      for (let y = 0; y < H; y++) for (let yy = 0; yy < SS; yy++) {
+        let si = ((y * SS + yy) * sw) * 4, di = y * W * 4;
+        for (let x = 0; x < W; x++, di += 4) for (let xx = 0; xx < SS; xx++, si += 4) {
+          acc[di] += d[si]; acc[di + 1] += d[si + 1]; acc[di + 2] += d[si + 2]; acc[di + 3] += d[si + 3];
+        }
+      }
+    }
+    const img = octx.createImageData(W, H), o = img.data, n = samples * SS * SS;
+    for (let i = 0; i < o.length; i++) o[i] = acc[i] / n + 0.5;
+    octx.putImageData(img, 0, 0);
+  }
+
+  await document.fonts.ready;
+  window.__loop = { loop: LOOP, width: W, height: H, id: def.id, name: def.name || def.id,
+    kind: def.id.startsWith('sh.') ? 'shape' : 'background', overlay: false, ids };
+  window.__frame = frame;
+  if (RENDER) frame(+(Q.get('t') || 0), 24, 1);
+  else {
+    const sel = document.createElement('select');
+    for (const id of ids) sel.add(new Option(TILES[id].name || id, id, false, id === def.id));
+    sel.onchange = () => { const q = new URLSearchParams(Q); q.set('loop', sel.value); location.search = q; };
+    document.body.append(sel);
+    const fixed = Q.has('t') ? +Q.get('t') : null, start = performance.now();
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const tick = now => {
+      renderAt(fixed ?? (reduce ? 0 : (now - start) / 1000)); octx.drawImage(work, 0, 0, W, H);
+      if (fixed === null && !reduce) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  window.__ready = true;
+})();
+</script>
+</body>
+</html>

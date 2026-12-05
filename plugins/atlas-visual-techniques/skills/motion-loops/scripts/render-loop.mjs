@@ -9,7 +9,9 @@
 //   node render-loop.mjs --qa a.mp4 [b.mp4 ...]                  format + seam check of any MP4
 //
 // Options: --fps 24  --samples 8 (motion-blur sub-frames)  --shutter 0.5 (180°)  --ss 2 (supersampling)
-//          --crf 16  --loop <id>  --tone dark|accent|light  --params "k=v&k2=v2"  --force  --ignore-seam
+//          --crf 16  --loop <id>  --tone dark|accent|light  --accent '#FF5A1F'  --params "k=v&k2=v2"
+//          --root <dir> (serve a parent folder, e.g. for tile-player.html)  --all (with --check or
+//          --stills: every loop the page registers)  --force  --ignore-seam
 // Needs Node 18+, Playwright (with a Chromium) and ffmpeg/ffprobe on PATH.
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -21,7 +23,7 @@ import path from 'node:path';
 const die = msg => { console.error(`render-loop: ${msg}`); process.exit(1); };
 
 function parseArgs(argv) {
-  const o = { _: [] }, flags = new Set(['check', 'force', 'qa', 'ignore-seam', 'help']);
+  const o = { _: [] }, flags = new Set(['check', 'force', 'qa', 'ignore-seam', 'help', 'all']);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith('--')) { o._.push(a); continue; }
@@ -94,11 +96,14 @@ function serve(root) {                              // local http, so overlay im
   return new Promise(r => server.listen(0, '127.0.0.1', () => r(server)));
 }
 const { chromium } = loadPlaywright();
-const server = await serve(path.dirname(input));
-const base = `http://127.0.0.1:${server.address().port}/${encodeURIComponent(path.basename(input))}`;
+const root = path.resolve(opt.root || path.dirname(input));
+if (!input.startsWith(root + path.sep)) die(`${input} is not inside --root ${root}`);
+const server = await serve(root);
+const base = `http://127.0.0.1:${server.address().port}/` + path.relative(root, input).split(path.sep).map(encodeURIComponent).join('/');
 const q = new URLSearchParams(opt.params ? opt.params.replace(/^[?&]/, '') : '');
 if (opt.loop) q.set('loop', opt.loop);
 if (opt.tone) q.set('tone', opt.tone);
+if (opt.accent) q.set('accent', opt.accent);
 let browser;
 try { browser = await chromium.launch(); } catch { browser = await chromium.launch({ channel: 'chrome' }); }
 const done = code => { browser.close(); server.close(); process.exit(code); };
@@ -113,7 +118,9 @@ async function open(w, h, ss) {
   if (err || errors.length) { console.error(err || errors.join('\n')); done(1); }
   return page;
 }
-const info = await (await open(64, 36, 1)).evaluate(() => window.__loop);
+const infoPage = await open(64, 36, 1);
+const info = await infoPage.evaluate(() => window.__loop);
+await infoPage.close();
 const LOOP = info.loop;
 console.log(`${info.name} (${info.id}, ${info.kind}) · loop ${LOOP} s${info.overlay ? ' · with overlay' : ''}`);
 
@@ -146,7 +153,16 @@ async function checkPage() {
   return verdict === 'PASS' || (r.determinism === 0 && opt['ignore-seam']);
 }
 
-const pass = await checkPage();
+if (opt.all && opt.check) {                       // every registered loop, one browser
+  const failed = [];
+  for (const id of info.ids || [info.id]) {
+    q.set('loop', id); process.stdout.write(`${id}: `);
+    if (!(await checkPage())) failed.push(id);
+  }
+  console.log(`${(info.ids || [info.id]).length - failed.length}/${(info.ids || [info.id]).length} PASS${failed.length ? ' · failed: ' + failed.join(', ') : ''}`);
+  done(failed.length ? 1 : 0);
+}
+const pass = opt.all ? true : await checkPage();
 if (opt.check) done(pass ? 0 : 1);
 
 // ---------------------------------------------------------------- stills
@@ -157,13 +173,17 @@ const grabPNG = (page, t) => page.evaluate(({ t, fps, samples, shutter }) => {
 if (opt.stills) {
   const dir = path.resolve(opt.stills); fs.mkdirSync(dir, { recursive: true });
   const at = (opt.at || '0,3,6,9').split(',').map(Number);
-  const page = await open(W, H, SS);
-  for (const t of at) {
-    const f = path.join(dir, `${info.id}-t${t.toFixed(2).padStart(5, '0')}.png`);
-    if (fs.existsSync(f) && !opt.force) die(`${f} exists (use --force)`);
-    fs.writeFileSync(f, Buffer.from(await grabPNG(page, t), 'base64')); console.log(f);
+  for (const id of opt.all ? info.ids || [info.id] : [info.id]) {
+    if (opt.all) q.set('loop', id);
+    const page = await open(W, H, SS);
+    for (const t of at) {
+      const f = path.join(dir, `${id}-t${t.toFixed(2).padStart(5, '0')}.png`);
+      if (fs.existsSync(f) && !opt.force) die(`${f} exists (use --force)`);
+      fs.writeFileSync(f, Buffer.from(await grabPNG(page, t), 'base64')); console.log(f);
+    }
+    await page.close();
   }
-  if (!opt.out) done(0);
+  if (!opt.out || opt.all) done(0);
 }
 
 // ---------------------------------------------------------------- video

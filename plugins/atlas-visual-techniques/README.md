@@ -63,6 +63,10 @@ node render-loop.mjs loop.html --out loop.mp4          # 12 s, 1920x1080, 24 fps
 node render-loop.mjs --qa loop.mp4                     # seam and format check of any MP4
 ```
 
+`skills/motion-loops/reference-loops/` holds all 80 loops of Scenario's exploration as reference
+material, with credit. `scripts/tile-player.html` runs them unchanged, and they all pass the seam check.
+`references/scenario-80-loops.md` catalogs them with their measured cycles and techniques.
+
 ## Credit
 
 The techniques, measurements and findings come from the *Atlas de técnicas visuais* study at

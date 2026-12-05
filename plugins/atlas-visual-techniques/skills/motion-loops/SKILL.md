@@ -33,6 +33,7 @@ node scripts/render-loop.mjs my-loop.html --stills look --at 0,0.75,1.5,2.25,11.
 node scripts/render-loop.mjs my-loop.html --out loop.mp4              # 12 s, 1920x1080, 24 fps
 node scripts/render-loop.mjs my-loop.html --loop bounce --width 1080 --height 1920 --out v.mp4
 node scripts/render-loop.mjs --qa loop.mp4 composite.mp4              # any MP4: format + seam
+node scripts/render-loop.mjs my-loop.html --check --all               # every loop in the file
 ```
 
 Requirements:
@@ -40,6 +41,22 @@ Requirements:
 - The renderer refuses to encode a loop that doesn't print `PASS`. `--ignore-seam` is only for a
   cut designed to sit at the loop point.
 - Existing files are never overwritten without `--force`.
+
+## The 80 reference loops
+
+`reference-loops/` holds all 80 loops from the Scenario exploration: 40 backgrounds and 40 shape
+animations. Each comes in two forms, as a standalone HTML page and as the site's own `tile()` source
+with its `lib.js`. They are reference material, with credit to Scenario. `scripts/tile-player.html`
+plays the `tile()` source unchanged, with this skill's motion blur and render hooks:
+
+```bash
+node scripts/render-loop.mjs scripts/tile-player.html --root . --check --all        # 80/80 PASS
+node scripts/render-loop.mjs scripts/tile-player.html --root . --loop bg.dot-tunnel --accent '#FF5A1F' --out dots.mp4
+```
+
+[references/scenario-80-loops.md](references/scenario-80-loops.md) catalogs them: what each shows, its
+measured cycle, how much of it holds still, and the techniques it uses. Before writing a new loop,
+find the nearest one there and read its source. Write your own rather than shipping theirs.
 
 ## The six rules
 
