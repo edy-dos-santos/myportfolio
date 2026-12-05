@@ -1,0 +1,21 @@
+{
+  "name": "atlas-visual-techniques",
+  "version": "1.0.0",
+  "description": "58 advanced web visual techniques from the 'Atlas de técnicas visuais' study, written up as skills: what each one communicates, a step-by-step recipe, pitfalls found by building it, measured performance, accessibility and fallbacks, and licensing traps.",
+  "author": {
+    "name": "edy-dos-santos"
+  },
+  "keywords": [
+    "webgl",
+    "webgpu",
+    "three.js",
+    "tsl",
+    "shaders",
+    "scroll-driven-animations",
+    "view-transitions",
+    "variable-fonts",
+    "svg-filters",
+    "creative-coding",
+    "generative-art"
+  ]
+}
