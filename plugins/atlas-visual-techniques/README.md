@@ -61,6 +61,7 @@ it. It needs Node 18+, Playwright and ffmpeg.
 node render-loop.mjs loop.html --check                 # determinism + seam -> PASS
 node render-loop.mjs loop.html --out loop.mp4          # 12 s, 1920x1080, 24 fps, BT.709
 node render-loop.mjs --qa loop.mp4                     # seam and format check of any MP4
+node build-library.mjs "Motion Loops Library"          # 80 loops x 3 tones x 16:9 + 9:16 for Resolve
 ```
 
 `skills/motion-loops/reference-loops/` holds all 80 loops of Scenario's exploration as reference

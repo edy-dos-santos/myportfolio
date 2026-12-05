@@ -1,6 +1,6 @@
 ---
 name: motion-loops
-description: Make seamless looping motion graphics in code, such as backgrounds behind titles, filler for the dead seconds between AI video shots, bumpers, lower-third beds and shape animations, in brand colours and at any aspect ratio. Each loop is a Canvas 2D pure function of time whose periods all divide the loop length, so it closes with no seam and never warps or flickers. Includes a one-file template with easing, deterministic noise, palette tones and a motion-blurred supersampled renderer. A Node script checks determinism and the loop seam, renders stills, and encodes a 12-second 24 fps H.264 BT.709 MP4 with QA. Also covers compositing a generated cut-out or alpha video subject over the loop. Use for "seamless loop", "looping background", "motion background", "shape animation", "loop for video", "animated backdrop" or "bumper".
+description: Make seamless looping motion graphics in code, such as backgrounds behind titles, filler for the dead seconds between AI video shots, bumpers, lower-third beds and shape animations, in brand colours and at any aspect ratio. Each loop is a Canvas 2D pure function of time whose periods all divide the loop length, so it closes with no seam and never warps or flickers. Includes a one-file template with easing, deterministic noise, palette tones and a motion-blurred, antialiased renderer. A Node script checks determinism and the loop seam, renders stills, and encodes a 12-second 24 fps H.264 BT.709 MP4, or ProRes 4444 with alpha, with QA. Builds a DaVinci Resolve / Premiere / Final Cut clip library from 80 reference loops (any tones and sizes, searchable metadata), and uses that library as reference when building videos. Also covers compositing a generated cut-out or alpha video subject over the loop. Use for "seamless loop", "looping background", "motion background", "shape animation", "loop for video", "animated backdrop" or "bumper".
 ---
 
 # Seamless motion loops in code
@@ -15,8 +15,8 @@ models can't give you that: a generated clip's last frame almost never meets its
 shimmer.
 **Tier:** light to strong. A loop is a few dozen lines, one HTML file with no library. On the web it
 runs as a live `<canvas>` (or ships as the MP4) at 0 fps under reduced motion. Rendering 12 s at
-1920×1080 with 8 blur samples at 2× took 3 min 40 s in headless Chromium. The busiest example's CRF 16
-master is 8.4 MB; its web encode (CRF 26) is 2.5 MB.
+1920×1080 with 8 jittered blur samples takes about 30 s to 1.5 min per clip in headless Chromium.
+A busy background's CRF 16 master is 8–14 MB; a transparent ProRes 4444 shape is 25–100 MB.
 
 Method credit: the Scenario "Motion Loops" exploration (80 loops written by agents against one shared
 spec, see scenario.com/explorations/motion-loops). Scenario's own skill is MIT-licensed in
@@ -57,6 +57,49 @@ node scripts/render-loop.mjs scripts/tile-player.html --root . --loop bg.dot-tun
 [references/scenario-80-loops.md](references/scenario-80-loops.md) catalogs them: what each shows, its
 measured cycle, how much of it holds still, and the techniques it uses. Before writing a new loop,
 find the nearest one there and read its source. Write your own rather than shipping theirs.
+
+## Video-editor library
+
+`scripts/build-library.mjs` turns the 80 reference loops into a clip library for an editor:
+every loop × tone × size. It renders through `render-loop.mjs`, so every clip is seam-checked and
+motion-blurred.
+
+```bash
+node scripts/build-library.mjs "D:/Video/Motion Loops Library"             # 80 × 3 tones × 16:9 + 9:16
+node scripts/build-library.mjs out --sizes 16x9,9x16,1x1 --tones dark --jobs 4
+node scripts/build-library.mjs out --only bg.moire,sh.bounce-drop          # a few loops
+```
+
+- **Backgrounds:** H.264 MP4 (BT.709).
+- **Shape animations:** ProRes 4444 `.mov` with alpha, so they sit over footage (`--opaque-shapes`
+  gives MP4 instead). The builder compares stills first and skips a shape's Light transparent version
+  when it would match Accent exactly; that happened for 2 of 3 shapes in a sample.
+- **Layout:** `<size>/<Backgrounds | Shapes (transparent)>/<page>/<code> <name> - <tone> - <size>`.
+  Dragged into DaVinci Resolve's Media Pool, the folders become bins.
+- **Extras:**
+  - `library.csv`, a row per clip with description and keywords, which imports as Resolve clip
+    metadata (Media Pool > Metadata > Import Metadata from CSV, matched by File Name)
+  - `index.html`, a poster wall
+  - `README.txt`
+- **Resuming:** re-running skips existing clips, so an interrupted build resumes.
+- **Cost:** about 30 s to 1.5 min per clip, with parallel jobs. The full library is about 450 clips
+  and 12–15 GB, a few hours on a desktop. Build it on the machine that runs the editor, not
+  somewhere that then has to transfer gigabytes.
+
+## Using the library when building a video
+
+When asked for a video, a bumper or a title card, pick motion from the library before writing new
+motion:
+1. Find candidates by what they show in `references/scenario-80-loops.md`, or by keyword in the
+   library's `library.csv`: page, tone, size, alpha.
+2. Use **backgrounds** full frame under titles or between shots, and **transparent shapes** over
+   footage or a background. Match the size to the delivery (16:9 or 9:16). Clips are 12 s and loop
+   seamlessly, so lay them end to end for longer beds.
+3. Keep one accent colour per video. Choose the tone for contrast with the text on top: Dark
+   under light type, Light under dark type.
+4. If nothing fits, or the brand colour must change, write a new loop from the nearest reference
+   (copy its `tile()` into a page, change `P` or `BRAND`). Run `--check`, then render it with the same
+   settings so it matches the library.
 
 ## The six rules
 

@@ -8,8 +8,9 @@
 //   node render-loop.mjs loop.html --params "overlay=subject.png" --out comp.mp4
 //   node render-loop.mjs --qa a.mp4 [b.mp4 ...]                  format + seam check of any MP4
 //
-// Options: --fps 24  --samples 8 (motion-blur sub-frames)  --shutter 0.5 (180°)  --ss 2 (supersampling)
+// Options: --fps 24  --samples 8 (motion-blur sub-frames)  --shutter 0.5 (180°)  --ss 1 (extra supersampling; the 8 jittered samples already antialias)
 //          --crf 16  --loop <id>  --tone dark|accent|light  --accent '#FF5A1F'  --params "k=v&k2=v2"
+//          --alpha (transparent background -> ProRes 4444 .mov with alpha, for shape loops)
 //          --root <dir> (serve a parent folder, e.g. for tile-player.html)  --all (with --check or
 //          --stills: every loop the page registers)  --force  --ignore-seam
 // Needs Node 18+, Playwright (with a Chromium) and ffmpeg/ffprobe on PATH.
@@ -23,7 +24,7 @@ import path from 'node:path';
 const die = msg => { console.error(`render-loop: ${msg}`); process.exit(1); };
 
 function parseArgs(argv) {
-  const o = { _: [] }, flags = new Set(['check', 'force', 'qa', 'ignore-seam', 'help', 'all']);
+  const o = { _: [] }, flags = new Set(['check', 'force', 'qa', 'ignore-seam', 'help', 'all', 'alpha']);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith('--')) { o._.push(a); continue; }
@@ -37,7 +38,7 @@ if (opt.help || !opt._.length) { console.log(fs.readFileSync(new URL(import.meta
 
 const num = (v, d) => (v === undefined ? d : Number(v));
 const FPS = num(opt.fps, 24), SAMPLES = Math.max(1, num(opt.samples, 8)), SHUTTER = num(opt.shutter, 0.5);
-const SS = Math.max(1, num(opt.ss, 2)), W = num(opt.width, 1920), H = num(opt.height, 1080), CRF = String(num(opt.crf, 16));
+const SS = Math.max(1, num(opt.ss, 1)), W = num(opt.width, 1920), H = num(opt.height, 1080), CRF = String(num(opt.crf, 16));
 for (const tool of ['ffmpeg', 'ffprobe']) if (spawnSync(tool, ['-version']).status !== 0) die(`${tool} not found on PATH`);
 
 // ---------------------------------------------------------------- MP4 QA (no browser needed)
@@ -104,6 +105,7 @@ const q = new URLSearchParams(opt.params ? opt.params.replace(/^[?&]/, '') : '')
 if (opt.loop) q.set('loop', opt.loop);
 if (opt.tone) q.set('tone', opt.tone);
 if (opt.accent) q.set('accent', opt.accent);
+if (opt.alpha) q.set('alpha', '');
 let browser;
 try { browser = await chromium.launch(); } catch { browser = await chromium.launch({ channel: 'chrome' }); }
 const done = code => { browser.close(); server.close(); process.exit(code); };
@@ -193,11 +195,16 @@ const outFile = path.resolve(opt.out);
 if (fs.existsSync(outFile) && !opt.force) die(`${outFile} exists (use --force)`);
 const seconds = num(opt.seconds, LOOP), n = Math.round(seconds * FPS);
 const page = await open(W, H, SS);
+const TAGS = 'setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv';
+const enc = opt.alpha
+  ? ['-vf', `scale=out_color_matrix=bt709:out_range=tv,format=yuva444p10le,${TAGS}`,
+     '-c:v', 'prores_ks', '-profile:v', '4444', '-alpha_bits', '16', '-vendor', 'apl0', '-qscale:v', String(num(opt.qscale, 6))]
+  : ['-vf', `scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,${TAGS}`,
+     '-c:v', 'libx264', '-preset', 'slow', '-crf', CRF, '-profile:v', 'high', '-tune', 'animation', '-movflags', '+faststart'];
+if (opt.alpha && !/\.mov$/i.test(outFile)) die('--alpha writes ProRes 4444: use a .mov output name');
 const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-',
-  '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv',
-  '-c:v', 'libx264', '-preset', 'slow', '-crf', CRF, '-profile:v', 'high', '-tune', 'animation',
-  '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
-  '-movflags', '+faststart', '-an', outFile], { stdio: ['pipe', 'inherit', 'inherit'] });
+  ...enc, '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
+  '-an', outFile], { stdio: ['pipe', 'inherit', 'inherit'] });
 const t0 = Date.now();
 for (let i = 0; i < n; i++) {
   const buf = Buffer.from(await grabPNG(page, i / FPS), 'base64');

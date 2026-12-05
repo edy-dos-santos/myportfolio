@@ -1,6 +1,6 @@
 {
   "name": "atlas-visual-techniques",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "58 advanced web visual techniques from the 'Atlas de técnicas visuais' study, plus seamless code-drawn motion loops for video, written up as skills: what each one communicates, a step-by-step recipe, pitfalls found by building it, measured performance, accessibility and fallbacks, and licensing traps.",
   "author": {
     "name": "edy-dos-santos"

@@ -12,9 +12,13 @@
      steps beside it and at 12 moments spread through the loop. It passes under 2×. This
      compares the seam with the loop's own motion, so a fast loop isn't flagged just for moving
      fast, and a seam that falls inside a hold reads as 0.
-3. **Frames:** `frame(t)` renders `samples` sub-frames across the shutter, centred on `t`, adds them
-   in float on a canvas `ss`× larger, then box-downsamples. Time wraps with `mod`, so the shutter of
-   frame 0 includes the end of the loop: the blur is continuous across the seam.
+3. **Frames:** `frame(t)` renders `samples` sub-frames across the shutter, centred on `t`, and shifts
+   each by a different sub-pixel offset (Halton 2,3). The average is motion blur **and** 8× antialiasing
+   in one pass: the accumulation-buffer technique. It looks the same as 2× supersampling at about a
+   quarter of the cost. `--ss 2` adds real supersampling on top. Sums are integers, and with
+   `--alpha` they are premultiplied by alpha, so blurred edges over transparency have no dark fringe.
+   Time wraps with `mod`, so the shutter of frame 0 includes the end of the loop: the blur is
+   continuous across the seam.
 4. **Encode:** the PNG frames are piped to ffmpeg, then the file is re-checked (`--qa`).
 
 ## Settings and why
@@ -24,13 +28,15 @@
 | Length | 12 s, 288 frames | many periods divide it (1, 1.5, 2, 3, 4, 6, 12) |
 | Frame rate | 24 fps | film cadence; every period above is a whole number of frames |
 | Motion blur | 8 sub-frames, 180° shutter (`--shutter 0.5`) | removes the stepped look of 24 fps without smearing |
-| Supersampling | 2× | clean edges on hairlines and dots, with no antialiasing shimmer |
+| Antialiasing | 8 jittered sub-pixel samples (shared with the blur); `--ss` 1 | edges match 2× supersampling; 2–4× faster than rendering at 2× |
+| Transparency | `--alpha`: ProRes 4444 `.mov`, `-qscale:v 11`, 8-bit alpha (`build-library` default) | sits over footage in Resolve, Premiere and Final Cut; PSNR 59 dB against q6 at 22% less size |
 | Codec | H.264 High, `-preset slow -crf 16 -tune animation` | plays everywhere; flat colour costs very few bits |
 | Colour | `scale=out_color_matrix=bt709:out_range=tv`, then `setparams` (primaries, transfer, matrix = bt709, range = tv), `yuv420p` | editors and players read the colours correctly; untagged files shift. Output flags alone leave primaries and transfer `unknown` on ffmpeg 7.1 (found by Scenario), so `--qa` reports `UNTAGGED COLOR` |
 | Container | `-movflags +faststart`, no audio | starts streaming at once |
 
 CRF 16 is a master for editing. The busiest example (`dot-wave`, a full-frame grid that changes
-every frame) rendered in 3 min 40 s at 1920×1080 with 8 samples at 2× and came to 8.4 MB. For the web,
+every frame) rendered in 3 min 40 s at 1920×1080 with 8 samples at 2× (before the jittered sampler)
+and came to 8.4 MB. For the web,
 re-encode it: CRF 23 came to 3.5 MB, CRF 26 to 2.5 MB, and VP9 CRF 34 to 2.6 MB. Sparse loops are
 much smaller. The visible loss on flat graphics is 4:2:0 chroma on thin saturated lines, not
 bitrate, so thicken those lines. Deliver ProRes 4444 or PNG frames when the editor needs full chroma.

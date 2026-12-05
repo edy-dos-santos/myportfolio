@@ -46,37 +46,51 @@ const load = src => new Promise((res, rej) => {
   const def = TILES[Q.get('loop') || ids[0]];
   if (!def) { window.__error = `no tile ${Q.get('loop')}; have ${ids.length}: ${ids.join(', ')}`; throw new Error(window.__error); }
 
-  const RENDER = Q.has('render');
+  const RENDER = Q.has('render'), ALPHA = Q.has('alpha');   // ?alpha: transparent background
   const W = +(Q.get('w') || 1920), H = +(Q.get('h') || 1080);
-  const SS = Math.max(1, Math.round(+(Q.get('ss') || (RENDER ? 2 : 1))));
+  const SS = Math.max(1, Math.round(+(Q.get('ss') || 1)));
   const out = document.getElementById('out'); out.width = W; out.height = H;
   const work = document.createElement('canvas'); work.width = W * SS; work.height = H * SS;
   const wctx = work.getContext('2d', { willReadFrequently: true });
   const octx = out.getContext('2d', { willReadFrequently: true });
 
-  function renderAt(t, wrap = true) {
+  function renderAt(t, wrap = true, jx = 0, jy = 0) {
     const tt = wrap ? M.mod(t, LOOP) : t;
-    wctx.setTransform(SS, 0, 0, SS, 0, 0);
-    wctx.fillStyle = P.bg; wctx.fillRect(0, 0, W, H);
+    wctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (ALPHA) wctx.clearRect(0, 0, work.width, work.height); else { wctx.fillStyle = P.bg; wctx.fillRect(0, 0, work.width, work.height); }
+    wctx.setTransform(SS, 0, 0, SS, jx * SS, jy * SS);
     wctx.save(); wctx.beginPath(); def.draw(wctx, W, H, tt, P); wctx.restore();
   }
+  // Output frame: `samples` sub-frames across `shutter` x one frame (0.5 = 180 deg), centred on t.
+  // Each sub-frame is also shifted by a sub-pixel jitter (Halton 2,3), so the average gives motion
+  // blur AND `samples`-x antialiasing in one pass (the accumulation-buffer technique). With SS > 1
+  // each sub-frame is also box-downsampled on the GPU. Sums are integers; with a transparent
+  // background they are premultiplied by alpha, so blurred edges have no dark fringe.
+  const small = document.createElement('canvas'); small.width = W; small.height = H;
+  const sctx = small.getContext('2d', { willReadFrequently: true });
+  sctx.imageSmoothingEnabled = true; sctx.imageSmoothingQuality = 'high';
+  const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
+  const sub = (t, wrap, jx, jy) => {
+    renderAt(t, wrap, jx, jy);
+    if (SS === 1) return wctx.getImageData(0, 0, W, H);
+    sctx.clearRect(0, 0, W, H); sctx.drawImage(work, 0, 0, W, H); return sctx.getImageData(0, 0, W, H);
+  };
   let acc = null;
   function frame(t, fps = 24, samples = 8, shutter = 0.5, wrap = true) {
-    if (samples <= 1 && SS === 1) { renderAt(t, wrap); octx.drawImage(work, 0, 0); return; }
-    if (!acc) acc = new Float32Array(W * H * 4); else acc.fill(0);
-    const sw = work.width;
+    if (samples <= 1) { octx.putImageData(sub(t, wrap, 0, 0), 0, 0); return; }
+    const n = W * H * 4;
+    if (!acc) acc = ALPHA ? new Float64Array(n) : new Uint32Array(n); else acc.fill(0);
     for (let s = 0; s < samples; s++) {
-      renderAt(t + (samples === 1 ? 0 : (s + 0.5) / samples - 0.5) * shutter / fps, wrap);
-      const d = wctx.getImageData(0, 0, sw, work.height).data;
-      for (let y = 0; y < H; y++) for (let yy = 0; yy < SS; yy++) {
-        let si = ((y * SS + yy) * sw) * 4, di = y * W * 4;
-        for (let x = 0; x < W; x++, di += 4) for (let xx = 0; xx < SS; xx++, si += 4) {
-          acc[di] += d[si]; acc[di + 1] += d[si + 1]; acc[di + 2] += d[si + 2]; acc[di + 3] += d[si + 3];
-        }
-      }
+      const d = sub(t + ((s + 0.5) / samples - 0.5) * shutter / fps, wrap, halton(s + 1, 2) - 0.5, halton(s + 1, 3) - 0.5).data;
+      if (!ALPHA) { for (let i = 0; i < n; i++) acc[i] += d[i]; continue; }
+      for (let i = 0; i < n; i += 4) { const a = d[i + 3]; if (!a) continue; acc[i] += d[i] * a; acc[i + 1] += d[i + 1] * a; acc[i + 2] += d[i + 2] * a; acc[i + 3] += a; }
     }
-    const img = octx.createImageData(W, H), o = img.data, n = samples * SS * SS;
-    for (let i = 0; i < o.length; i++) o[i] = acc[i] / n + 0.5;
+    const img = octx.createImageData(W, H), o = img.data;
+    if (!ALPHA) { const h = samples >> 1; for (let i = 0; i < n; i++) o[i] = (acc[i] + h) / samples; }
+    else for (let i = 0; i < n; i += 4) {
+      const A = acc[i + 3]; if (!A) continue;
+      o[i + 3] = A / samples + 0.5; o[i] = acc[i] / A + 0.5; o[i + 1] = acc[i + 1] / A + 0.5; o[i + 2] = acc[i + 2] / A + 0.5;
+    }
     octx.putImageData(img, 0, 0);
   }
 
