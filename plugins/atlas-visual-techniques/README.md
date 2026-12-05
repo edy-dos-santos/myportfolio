@@ -71,4 +71,5 @@ tooling from the original was replaced with portable equivalents.
 
 The `motion-loops` skill restates the method of Scenario's
 [Motion Loops](https://www.scenario.com/explorations/motion-loops/) exploration. Its template, example
-loops and render script are original code written for this plugin.
+loops and render script are original code written for this plugin. Scenario's own version of the skill is
+MIT-licensed at [scenario-labs/skills](https://github.com/scenario-labs/skills/tree/main/skills/scenario-motion-loops).

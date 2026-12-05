@@ -33,7 +33,7 @@ generator (family 58).
 
    ```bash
    ffmpeg -i loop.mp4 -c:v libvpx-vp9 -i shot.webm \
-     -filter_complex "[1:v]fps=24,format=yuva420p[s];[0:v][s]overlay=(W-w)/2:(H-h)/2:format=auto:shortest=1,format=yuv420p" \
+     -filter_complex "[1:v]fps=24,format=yuva420p[s];[0:v][s]overlay=(W-w)/2:(H-h)/2:format=auto:shortest=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv" \
      -c:v libx264 -crf 16 -preset slow -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
      -color_range tv -movflags +faststart -an composite.mp4
    ```

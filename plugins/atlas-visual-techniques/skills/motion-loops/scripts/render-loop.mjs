@@ -41,7 +41,7 @@ for (const tool of ['ffmpeg', 'ffprobe']) if (spawnSync(tool, ['-version']).stat
 // ---------------------------------------------------------------- MP4 QA (no browser needed)
 function probe(file) {
   const r = spawnSync('ffprobe', ['-v', 'error', '-count_frames', '-select_streams', 'v:0', '-show_entries',
-    'stream=width,height,r_frame_rate,nb_read_frames,pix_fmt,color_range,color_space:format=duration,bit_rate', '-of', 'json', file], { encoding: 'utf8' });
+    'stream=width,height,r_frame_rate,nb_read_frames,pix_fmt,color_range,color_space,color_primaries,color_transfer:format=duration,bit_rate', '-of', 'json', file], { encoding: 'utf8' });
   if (r.status !== 0) die(`ffprobe failed on ${file}: ${r.stderr}`);
   const j = JSON.parse(r.stdout); return { s: j.streams[0], f: j.format };
 }
@@ -65,11 +65,12 @@ function qa(file) {
   const ref = Math.max(...near, median(inner), 0.3);
   const jumps = inner.map((v, i) => [v, i]).filter(([v, i]) => v > 4 * Math.max(0.3, median(inner.slice(Math.max(0, i - 6), i + 7)))).length;
   const ok = seam / ref < 2;
+  const tagged = [s.color_space, s.color_primaries, s.color_transfer].every(v => v && v !== 'unknown');
   console.log(`${path.basename(file)}: ${s.width}x${s.height} ${s.r_frame_rate} fps, ${s.nb_read_frames} frames, ` +
     `${Number(f.duration).toFixed(2)} s, ${s.pix_fmt} ${s.color_space || '?'} ${s.color_range || '?'}, ` +
     `${(Number(f.bit_rate) / 1e6).toFixed(1)} Mbps · seam step ${seam.toFixed(2)} vs ${ref.toFixed(2)} around it · ` +
-    `${jumps} single-frame jump(s) inside -> ${ok ? (jumps ? 'CHECK JUMPS' : 'ok') : 'CHECK SEAM'}`);
-  return ok && !jumps;
+    `${jumps} single-frame jump(s) inside -> ${!ok ? 'CHECK SEAM' : jumps ? 'CHECK JUMPS' : !tagged ? 'UNTAGGED COLOR' : 'ok'}`);
+  return ok && !jumps && tagged;
 }
 if (opt.qa) { let all = true; for (const f of opt._) all = qa(path.resolve(f)) && all; process.exit(all ? 0 : 1); }
 
@@ -173,7 +174,7 @@ if (fs.existsSync(outFile) && !opt.force) die(`${outFile} exists (use --force)`)
 const seconds = num(opt.seconds, LOOP), n = Math.round(seconds * FPS);
 const page = await open(W, H, SS);
 const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-',
-  '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
+  '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv',
   '-c:v', 'libx264', '-preset', 'slow', '-crf', CRF, '-profile:v', 'high', '-tune', 'animation',
   '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
   '-movflags', '+faststart', '-an', outFile], { stdio: ['pipe', 'inherit', 'inherit'] });

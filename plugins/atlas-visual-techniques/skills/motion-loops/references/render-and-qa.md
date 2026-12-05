@@ -26,7 +26,7 @@
 | Motion blur | 8 sub-frames, 180° shutter (`--shutter 0.5`) | removes the stepped look of 24 fps without smearing |
 | Supersampling | 2× | clean edges on hairlines and dots, with no antialiasing shimmer |
 | Codec | H.264 High, `-preset slow -crf 16 -tune animation` | plays everywhere; flat colour costs very few bits |
-| Colour | `scale=out_color_matrix=bt709:out_range=tv`, tags `bt709` / `tv`, `yuv420p` | editors and players read the colours correctly; untagged files shift |
+| Colour | `scale=out_color_matrix=bt709:out_range=tv`, then `setparams` (primaries, transfer, matrix = bt709, range = tv), `yuv420p` | editors and players read the colours correctly; untagged files shift. Output flags alone leave primaries and transfer `unknown` on ffmpeg 7.1 (found by Scenario), so `--qa` reports `UNTAGGED COLOR` |
 | Container | `-movflags +faststart`, no audio | starts streaming at once |
 
 CRF 16 is a master for editing. The busiest example (`dot-wave`, a full-frame grid that changes

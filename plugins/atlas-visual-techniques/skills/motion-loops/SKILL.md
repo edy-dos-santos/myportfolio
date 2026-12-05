@@ -19,8 +19,9 @@ runs as a live `<canvas>` (or ships as the MP4) at 0 fps under reduced motion. R
 master is 8.4 MB; its web encode (CRF 26) is 2.5 MB.
 
 Method credit: the Scenario "Motion Loops" exploration (80 loops written by agents against one shared
-spec, see scenario.com/explorations/motion-loops). This skill restates that method; the template,
-example loops and script here are original.
+spec, see scenario.com/explorations/motion-loops). Scenario's own skill is MIT-licensed in
+github.com/scenario-labs/skills (`skills/scenario-motion-loops`). This skill restates the method; the
+template, example loops and script here are original.
 
 ## Quick reference
 
