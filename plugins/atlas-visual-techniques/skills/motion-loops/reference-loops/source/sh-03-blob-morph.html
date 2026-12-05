@@ -1,0 +1,138 @@
+<!doctype html>
+<!--
+  03 Blob Morph
+  An organic body easing between four poses, with slow currents running round its edge.
+
+  40 Shape Animations for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 Blob Morph</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the light version from the pack).
+const P = {
+  bg: '#F2EFE9', // background
+  fg: '#0F0F0F', // main colour
+};
+
+// ---------- Helpers ----------
+
+const TAU = Math.PI * 2;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const mod = (x, m) => ((x % m) + m) % m;
+const smoothstep = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+
+// Progress 0..1 of a window [a, b] inside a 0..1 phase.
+const win = (p, a, b) => clamp((p - a) / (b - a));
+
+const ease = {
+  // Damped spring settling from 0 to 1. zeta = damping ratio (0.2 bouncy .. 1 critical), freq in cycles over k in 0..1.
+  spring: (k, zeta = 0.35, freq = 3.2) => {
+    if (k <= 0) return 0; if (k >= 1) return 1;
+    const w = TAU * freq, wd = w * Math.sqrt(Math.max(1e-6, 1 - zeta * zeta));
+    const v = 1 - Math.exp(-zeta * w * k) * (Math.cos(wd * k) + ((zeta * w) / wd) * Math.sin(wd * k));
+    // Pin the end to exactly 1 so loops close cleanly.
+    return lerp(v, 1, smoothstep(0.85, 1, k));
+  },
+};
+
+const spring = ease.spring;
+
+// Trace a closed outline r(a) around (cx, cy). rot turns the shape; sx, sy squash it in screen axes.
+const radial = (ctx, cx, cy, rf, rot = 0, sx = 1, sy = 1, N = 240) => {
+  ctx.beginPath();
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * TAU, r = rf(a);
+    const x = cx + Math.cos(a + rot) * r * sx, y = cy + Math.sin(a + rot) * r * sy;
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  }
+  ctx.closePath();
+};
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100, cx = w / 2, cy = h / 2, R = 21 * u;
+  // Four designed poses: bean, soft triangle, peanut, pebble. [harmonic, amplitude, angle]
+  const POSES = [
+    [[2, 0.13, 0.3], [3, 0.07, 1.2], [4, 0.02, 0]],
+    [[3, 0.11, -0.4], [2, 0.04, 1.0], [5, 0.015, 0.2]],
+    [[2, 0.16, 1.9], [4, -0.065, 1.9], [3, 0.03, 0.5]],
+    [[2, 0.08, 2.6], [3, 0.05, 2.2], [4, 0.035, 0.7]],
+  ];
+  const coefs = (pose) => {
+    const c = { 2: [0, 0], 3: [0, 0], 4: [0, 0], 5: [0, 0] };
+    for (const [n, a, ph] of POSES[mod(pose, 4)]) { c[n][0] += a * Math.cos(n * ph); c[n][1] += a * Math.sin(n * ph); }
+    return c;
+  };
+  const s = t / 3, i = Math.floor(s), k = s - i;
+  const m = spring(win(k, 0.0, 0.95), 0.62, 1.05);
+  const A = coefs(i), Bc = coefs(i + 1), C = [];
+  for (let n = 2; n <= 5; n++) C.push([n, lerp(A[n][0], Bc[n][0], m), lerp(A[n][1], Bc[n][1], m)]);
+  const T1 = TAU * (t / 3), T2 = TAU * (t / 2);
+  const rf = (q) => {
+    let r = 1;
+    for (const [n, a, b] of C) r += a * Math.cos(n * q) + b * Math.sin(n * q);
+    r += 0.02 * Math.sin(3 * q - T1) + 0.008 * Math.sin(5 * q + T2 + 1.3);
+    return R * r;
+  };
+  ctx.fillStyle = P.fg;
+  radial(ctx, cx, cy, rf, TAU * (t / 12), 1, 1, 200);
+  ctx.fill();
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

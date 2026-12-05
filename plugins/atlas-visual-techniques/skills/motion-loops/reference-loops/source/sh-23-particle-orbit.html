@@ -1,0 +1,164 @@
+<!doctype html>
+<!--
+  23 Particle Orbit
+  An orrery. Particles on three tilted orbits (inner ones faster) pass in front of and behind the core;
+  nearer means bigger and stronger. Tapered tails follow the paths.
+
+  40 Shape Animations for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>23 Particle Orbit</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the light version from the pack).
+const P = {
+  bg: '#F2EFE9',  // background
+  fg: '#0F0F0F',  // main colour
+  fg2: '#FF6FA8', // second colour
+};
+
+// ---------- Helpers ----------
+
+const TAU = Math.PI * 2;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+
+// Colour helpers (hex or rgb() strings in, css strings out).
+// Accepts '#rgb', '#rrggbb' or 'rgb(r,g,b)' / 'rgba(r,g,b,a)'.
+const hexToRgb = (h) => {
+  if (h.startsWith('rgb')) return h.slice(h.indexOf('(') + 1, h.indexOf(')')).split(',').slice(0, 3).map((v) => Math.round(parseFloat(v)));
+  h = h.replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+const mixColor = (h1, h2, k) => { const a = hexToRgb(h1), b = hexToRgb(h2); const c = a.map((v, i) => Math.round(lerp(v, b[i], k))); return `rgb(${c[0]},${c[1]},${c[2]})`; };
+
+// Drawing helpers.
+const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TAU); };
+
+// 3D helpers. Camera at origin looking down +z, y up. Returns [screenX, screenY, scale].
+const proj = (x, y, z, f, cx, cy) => [cx + (f * x) / z, cy - (f * y) / z, f / z];
+
+const rotX = ([x, y, z], a) => [x, y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a)];
+const rotZ = ([x, y, z], a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a), z];
+
+const M = { proj, rotX, rotZ }; // the tile calls these as M.name
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100, cx = w / 2, cy = h / 2;
+  const D = 105 * u, Rmax = 35 * u;
+  const orbits = [
+    { R: 17, tx: -0.78, tz: 0.42, per: 2, n: 1, sz: 3.2 },
+    { R: 26, tx: -0.5, tz: -0.22, per: 3, n: 2, sz: 2.9 },
+    { R: 35, tx: -0.4, tz: -0.3, per: 6, n: 3, sz: 2.6 },
+  ];
+  const pt = (o, a) => {
+    let v = [o.R * u * Math.cos(a), 0, o.R * u * Math.sin(a)];
+    v = M.rotX(v, o.tx); v = M.rotZ(v, o.tz);
+    const [x, y, s] = M.proj(v[0], v[1], v[2] + D, D, cx, cy);
+    return [x, y, s, v[2]];
+  };
+  // Orbit paths split into the half behind the core and the half in front.
+  const runs = [[], []], parts = [[], []];
+  for (const o of orbits) {
+    const SEG = 96;
+    let run = null, side = -1;
+    for (let i = 0; i <= SEG; i++) {
+      const q = pt(o, (i / SEG) * TAU), sd = q[3] > 0 ? 0 : 1;
+      if (sd !== side) { if (run) run.push(q); run = [q]; runs[sd].push(run); side = sd; } else run.push(q);
+    }
+    for (let j = 0; j < o.n; j++) {
+      const a = (TAU * t) / o.per + (j / o.n) * TAU + o.R;
+      const pts = [];
+      for (let m = 0; m <= 14; m++) pts.push(pt(o, a - (m / 14) * (20 / o.R)));
+      parts[pts[0][3] > 0 ? 0 : 1].push([pts[0][3], pts, o.sz * u]);
+    }
+  }
+  const strokeRuns = (list, col) => {
+    ctx.strokeStyle = col; ctx.lineWidth = 0.32 * u; ctx.beginPath();
+    for (const r of list) r.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.stroke();
+  };
+  const drawParts = (list) => {
+    list.sort((A, B) => B[0] - A[0]);
+    for (const [z, pts, sz] of list) {
+      const near = clamp(0.5 - z / (2 * Rmax));
+      const L = [], Rr = [], M2 = pts.length - 1;
+      for (let m = 0; m <= M2; m++) {
+        const A = pts[Math.max(0, m - 1)], B = pts[Math.min(M2, m + 1)];
+        let nx = -(B[1] - A[1]), ny = B[0] - A[0];
+        const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+        const hw = sz * pts[m][2] * 0.62 * Math.pow(1 - m / M2, 1.1);
+        L.push([pts[m][0] + nx * hw, pts[m][1] + ny * hw]); Rr.push([pts[m][0] - nx * hw, pts[m][1] - ny * hw]);
+      }
+      ctx.fillStyle = mixColor(P.fg2, P.bg, lerp(0.72, 0.5, near));
+      ctx.beginPath(); L.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      for (let m = M2; m >= 0; m--) ctx.lineTo(Rr[m][0], Rr[m][1]);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = mixColor(P.fg2, P.bg, lerp(0.42, 0, near));
+      circle(ctx, pts[0][0], pts[0][1], sz * pts[0][2]); ctx.fill();
+    }
+  };
+  ctx.lineJoin = 'round';
+  strokeRuns(runs[0], mixColor(P.fg, P.bg, 0.86));
+  drawParts(parts[0]);
+  ctx.fillStyle = P.fg; circle(ctx, cx, cy, 8 * u); ctx.fill();
+  strokeRuns(runs[1], mixColor(P.fg, P.bg, 0.66));
+  drawParts(parts[1]);
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

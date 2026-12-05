@@ -1,0 +1,191 @@
+<!doctype html>
+<!--
+  39 Path Follow
+  A dot runs a rounded-square track in four eased legs; its comet tail stretches with speed.
+
+  40 Shape Animations for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>39 Path Follow</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the light version from the pack).
+const P = {
+  bg: '#F2EFE9',  // background
+  fg: '#0F0F0F',  // main colour
+  fg2: '#33E0A1', // second colour
+};
+
+// ---------- Helpers ----------
+
+const TAU = Math.PI * 2;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const mod = (x, m) => ((x % m) + m) % m;
+
+// Drawing helpers.
+const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TAU); };
+
+const M = { mod, circle }; // the tile calls these as M.name
+
+// CSS-style cubic-bezier easing (y may leave 0..1 for overshoot), Newton + bisection solve.
+const bez = (x1, y1, x2, y2) => {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+  const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const fx = (s) => ((ax * s + bx) * s + cx) * s;
+  const fy = (s) => ((ay * s + by) * s + cy) * s;
+  const dx = (s) => (3 * ax * s + 2 * bx) * s + cx;
+  return (k) => {
+    if (k <= 0) return 0; if (k >= 1) return 1;
+    let s = k;
+    for (let i = 0; i < 6; i++) { const e = fx(s) - k, d = dx(s); if (Math.abs(e) < 1e-6 || Math.abs(d) < 1e-6) break; s -= e / d; }
+    if (s < 0 || s > 1 || Math.abs(fx(s) - k) > 1e-4) {
+      let lo = 0, hi = 1; s = k;
+      for (let i = 0; i < 24; i++) { if (fx(s) < k) lo = s; else hi = s; s = (lo + hi) / 2; }
+    }
+    return fy(s);
+  };
+};
+
+// A sampled path with cumulative length, so trims are by true length (like AE trim paths).
+const mkPath = (pts) => {
+  const L = new Float64Array(pts.length);
+  for (let i = 1; i < pts.length; i++) L[i] = L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  return { pts, L, total: L[pts.length - 1] };
+};
+
+const segAt = (P, d) => {
+  let lo = 0, hi = P.pts.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P.L[m] <= d) lo = m; else hi = m; }
+  return lo;
+};
+
+// [x, y, tangent angle] at length fraction f.
+const pointAt = (P, f) => {
+  const d = clamp(f) * P.total, i = segAt(P, d);
+  const a = P.pts[i], b = P.pts[i + 1], k = (d - P.L[i]) / Math.max(1e-9, P.L[i + 1] - P.L[i]);
+  return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), Math.atan2(b[1] - a[1], b[0] - a[0])];
+};
+
+// Append the part of the path between fractions a and b to the current path.
+const trace = (ctx, P, a, b) => {
+  a = clamp(a); b = clamp(b);
+  if ((b - a) * P.total < 0.02) return false;
+  const i0 = segAt(P, a * P.total), i1 = segAt(P, b * P.total);
+  const A = pointAt(P, a), B = pointAt(P, b);
+  ctx.moveTo(A[0], A[1]);
+  for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(P.pts[i][0], P.pts[i][1]);
+  ctx.lineTo(B[0], B[1]);
+  return true;
+};
+
+// Centre the tile and work in u = h/100 units. Round caps and joins everywhere.
+const setup = (ctx, w, h) => {
+  const u = h / 100;
+  ctx.translate(w / 2, h / 2); ctx.scale(u, u);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+};
+
+const dot = (ctx, x, y, r, col) => { ctx.fillStyle = col; M.circle(ctx, x, y, r); ctx.fill(); };
+const LW = 2.8; // the page's stroke weight, in u
+
+const TRACK = (() => {
+  const S = 20, rc = 11, pts = [];
+  const line = (x0, y0, x1, y1) => { for (let i = 0; i < 8; i++) pts.push([lerp(x0, x1, i / 8), lerp(y0, y1, i / 8)]); };
+  const arc = (cx, cy, a0) => { for (let i = 0; i < 24; i++) { const a = a0 + (Math.PI / 2) * (i / 24); pts.push([cx + rc * Math.cos(a), cy + rc * Math.sin(a)]); } };
+  line(0, -S, S - rc, -S); arc(S - rc, -S + rc, -Math.PI / 2);
+  line(S, -S + rc, S, S - rc); arc(S - rc, S - rc, 0);
+  line(S - rc, S, -S + rc, S); arc(-S + rc, S - rc, Math.PI / 2);
+  line(-S, S - rc, -S, -S + rc); arc(-S + rc, -S + rc, Math.PI);
+  line(-S + rc, -S, 0, -S); pts.push([0, -S]);
+  return mkPath(pts);
+})();
+
+const legEase = bez(0.6, 0.1, 0.4, 0.9); // equal end slopes: velocity is continuous leg to leg, never zero
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  setup(ctx, w, h);
+  const leg = 0.75, lag = 0.17, dotR = 3.4;
+  // Unwrapped position in legs (4 legs per lap).
+  const F = (tt) => { const i = Math.floor(tt / leg); return i + legEase((tt - i * leg) / leg); };
+  const fh = F(t), ft = F(t - lag);
+  // Track.
+  ctx.beginPath(); trace(ctx, TRACK, 0, 1); ctx.closePath();
+  ctx.strokeStyle = P.fg2; ctx.lineWidth = 1.3; ctx.stroke();
+  // Comet tail as one filled tapered shape.
+  if (fh - ft > 0.004) {
+    const n = 28, L = [], R = [];
+    let prev = null;
+    for (let i = 0; i <= n; i++) {
+      const k = i / n, f = M.mod(lerp(ft, fh, k) / 4, 1);
+      const [x, y, a] = pointAt(TRACK, f);
+      const hw = lerp(0.12, LW * 0.62, Math.pow(k, 0.85));
+      L.push([x + hw * Math.cos(a - Math.PI / 2), y + hw * Math.sin(a - Math.PI / 2)]);
+      R.push([x + hw * Math.cos(a + Math.PI / 2), y + hw * Math.sin(a + Math.PI / 2)]);
+      prev = [x, y];
+    }
+    ctx.beginPath();
+    L.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    for (let i = R.length - 1; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]);
+    ctx.closePath(); ctx.fillStyle = P.fg; ctx.fill();
+  }
+  const [x, y] = pointAt(TRACK, M.mod(fh / 4, 1));
+  dot(ctx, x, y, dotR, P.fg);
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

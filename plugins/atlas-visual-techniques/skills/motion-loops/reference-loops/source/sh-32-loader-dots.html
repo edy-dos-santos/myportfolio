@@ -1,0 +1,112 @@
+<!doctype html>
+<!--
+  32 Loader Dots
+  Three dots jump in sequence: crouch, stretch, round at the apex, stretch, squash, a little wobble to
+  settle. Each takes off while the previous is still rising.
+
+  40 Shape Animations for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>32 Loader Dots</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the dark version from the pack).
+const P = {
+  bg: '#161616', // background
+  fg: '#5CC8FF', // main colour
+};
+
+// ---------- Helpers ----------
+
+const TAU = Math.PI * 2;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const mod = (x, m) => ((x % m) + m) % m;
+const smoothstep = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+
+// Progress 0..1 of a window [a, b] inside a 0..1 phase.
+const win = (p, a, b) => clamp((p - a) / (b - a));
+
+const ease = {
+  inOutSine: (k) => -(Math.cos(Math.PI * k) - 1) / 2,
+};
+
+// Drawing helpers.
+const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TAU); };
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100, cx = w / 2, ground = h / 2 + 11 * u;
+  const R = 5.6 * u, GAP = 16.5 * u, JUMP = 16 * u, CYC = 1.5, LAG = 0.13;
+  for (let i = 0; i < 3; i++) {
+    const x = mod(t - i * LAG, CYC);
+    const air = win(x, 0.1, 0.52);
+    let sy;
+    if (x < 0.1) sy = 1 - 0.24 * ease.inOutSine(x / 0.1);
+    else if (x < 0.52) sy = lerp(0.76, 1 + 0.26 * Math.pow(Math.abs(1 - 2 * air), 1.5), smoothstep(0, 0.12, air));
+    else if (x < 0.64) sy = 1 - 0.3 * Math.sin(Math.PI * win(x, 0.52, 0.64));
+    else sy = 1 + 0.09 * Math.exp(-(x - 0.64) / 0.12) * Math.sin(((x - 0.64) * TAU) / 0.2);
+    const sx = 1 / Math.pow(sy, 0.85);
+    const y = JUMP * (1 - Math.pow(1 - 2 * air, 2));
+    ctx.save();
+    ctx.translate(cx + (i - 1) * GAP, ground - y); ctx.scale(sx, sy);
+    ctx.fillStyle = P.fg; circle(ctx, 0, -R, R); ctx.fill();
+    ctx.restore();
+  }
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

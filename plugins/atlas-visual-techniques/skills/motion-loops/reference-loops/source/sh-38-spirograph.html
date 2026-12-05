@@ -1,0 +1,140 @@
+<!doctype html>
+<!--
+  38 Spirograph
+  A nine-petal hypotrochoid. The whole figure sits as a faint hairline; the pen inks it at full weight
+  and the ink fades back to the hairline behind it. One full trace per loop.
+
+  40 Shape Animations for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>38 Spirograph</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the accent version from the pack).
+const P = {
+  bg: '#33E0A1',  // background
+  fg: '#0F0F0F',  // main colour
+  fg2: '#F2EFE9', // second colour
+};
+
+// ---------- Helpers ----------
+
+const TAU = Math.PI * 2;
+const lerp = (a, b, k) => a + (b - a) * k;
+const mod = (x, m) => ((x % m) + m) % m;
+
+// Colour helpers (hex or rgb() strings in, css strings out).
+// Accepts '#rgb', '#rrggbb' or 'rgb(r,g,b)' / 'rgba(r,g,b,a)'.
+const hexToRgb = (h) => {
+  if (h.startsWith('rgb')) return h.slice(h.indexOf('(') + 1, h.indexOf(')')).split(',').slice(0, 3).map((v) => Math.round(parseFloat(v)));
+  h = h.replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+const mixColor = (h1, h2, k) => { const a = hexToRgb(h1), b = hexToRgb(h2); const c = a.map((v, i) => Math.round(lerp(v, b[i], k))); return `rgb(${c[0]},${c[1]},${c[2]})`; };
+
+// Drawing helpers.
+const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TAU); };
+
+const M = { mod, circle }; // the tile calls these as M.name
+
+// Centre the tile and work in u = h/100 units. Round caps and joins everywhere.
+const setup = (ctx, w, h) => {
+  const u = h / 100;
+  ctx.translate(w / 2, h / 2); ctx.scale(u, u);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+};
+
+const dot = (ctx, x, y, r, col) => { ctx.fillStyle = col; M.circle(ctx, x, y, r); ctx.fill(); };
+const LW = 2.8; // the page's stroke weight, in u
+
+const SPIRO = (() => {
+  const R = 9, r = 5, d = 3, turns = 5, N = 2000, k = 23 / (R - r + d);
+  const pts = [];
+  for (let i = 0; i <= N; i++) {
+    const a = (i / N) * TAU * turns;
+    pts.push([k * ((R - r) * Math.cos(a) + d * Math.cos(((R - r) / r) * a)), k * ((R - r) * Math.sin(a) - d * Math.sin(((R - r) / r) * a))]);
+  }
+  return pts;
+})();
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  setup(ctx, w, h);
+  const N = SPIRO.length - 1, floor = 0.32, fw = 1.2;
+  const head = (t / 12) * N, trail = 0.4 * N, chunks = 90;
+  const at = (f) => { const i = M.mod(f, N), i0 = Math.floor(i), k = i - i0, a = SPIRO[i0], b = SPIRO[Math.min(N, i0 + 1)]; return [lerp(a[0], b[0], k), lerp(a[1], b[1], k)]; };
+  // The figure as a hairline.
+  ctx.beginPath();
+  SPIRO.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.strokeStyle = mixColor(P.bg, P.fg, floor); ctx.lineWidth = fw; ctx.stroke();
+  // The ink behind the pen, oldest first so the newest line sits on top.
+  for (let c = 0; c < chunks; c++) {
+    const f0 = head - trail * (1 - c / chunks), f1 = head - trail * (1 - (c + 1) / chunks);
+    const kk = (c + 1) / chunks;
+    ctx.beginPath();
+    const p0 = at(f0); ctx.moveTo(p0[0], p0[1]);
+    for (let f = Math.floor(f0) + 1; f < f1; f++) { const q = at(f); ctx.lineTo(q[0], q[1]); }
+    const p1 = at(f1); ctx.lineTo(p1[0], p1[1]);
+    ctx.strokeStyle = mixColor(P.bg, P.fg, lerp(floor, 1, Math.pow(kk, 1.5)));
+    ctx.lineWidth = lerp(fw, LW, Math.pow(kk, 1.2));
+    ctx.stroke();
+  }
+  const q = at(head);
+  dot(ctx, q[0], q[1], 2.5, P.fg2);
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

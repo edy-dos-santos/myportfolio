@@ -1,0 +1,119 @@
+<!doctype html>
+<!--
+  03 Wave Ridges
+  Hidden-line ridgelines (the "Unknown Pleasures" plot), swells rolling forward.
+
+  40 Motion Backgrounds for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 Wave Ridges</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the light version from the pack).
+const P = {
+  bg: '#F2EFE9', // background
+  fg: '#0F0F0F', // main colour
+};
+
+// ---------- Helpers ----------
+
+const TAU = Math.PI * 2;
+const lerp = (a, b, k) => a + (b - a) * k;
+
+// Colour helpers (hex or rgb() strings in, css strings out).
+// Accepts '#rgb', '#rrggbb' or 'rgb(r,g,b)' / 'rgba(r,g,b,a)'.
+const hexToRgb = (h) => {
+  if (h.startsWith('rgb')) return h.slice(h.indexOf('(') + 1, h.indexOf(')')).split(',').slice(0, 3).map((v) => Math.round(parseFloat(v)));
+  h = h.replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+const rgba = (hex, a = 1) => { const [r, g, b] = hexToRgb(hex); return `rgba(${r},${g},${b},${a})`; };
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100;
+  const rows = 30, cols = 140;
+  const top = h * 0.16, bottom = h * 1.04;
+  ctx.lineJoin = 'round';
+  for (let j = 0; j < rows; j++) {
+    const k = j / (rows - 1);              // 0 = far, 1 = near
+    const yb = lerp(top, bottom, Math.pow(k, 1.35));
+    const amp = lerp(4, 13, k) * u;
+    const pts = [];
+    for (let i = 0; i <= cols; i++) {
+      const x = (i / cols) * w;
+      const xn = x / h;                     // aspect-independent coordinate
+      const env = Math.exp(-Math.pow((x - w / 2) / (w * 0.26), 2));
+      const v =
+        0.55 * Math.sin(xn * 6.1 + j * 0.55 - TAU * (t / 3)) +
+        0.3 * Math.sin(xn * 11.3 - j * 0.31 - TAU * (t / 2) + 1.7) +
+        0.15 * Math.sin(xn * 19.7 + j * 0.9 - TAU * (t / 1.5) + 0.4);
+      pts.push([x, yb - amp * (0.12 + env * (0.65 + 0.35 * v)) - amp * 0.25 * env * v]);
+    }
+    // Occlude the rows behind, then stroke.
+    ctx.beginPath(); ctx.moveTo(0, h + 2);
+    for (const [x, y] of pts) ctx.lineTo(x, y);
+    ctx.lineTo(w, h + 2); ctx.closePath();
+    ctx.fillStyle = P.bg; ctx.fill();
+    ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.strokeStyle = rgba(P.fg, lerp(0.55, 1, k));
+    ctx.lineWidth = lerp(0.22, 0.42, k) * u;
+    ctx.stroke();
+  }
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

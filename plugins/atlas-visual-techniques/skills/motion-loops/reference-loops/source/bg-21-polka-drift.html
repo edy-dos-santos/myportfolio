@@ -1,0 +1,118 @@
+<!doctype html>
+<!--
+  21 Polka Drift
+  Two staggered polka layers drifting on the diagonal at different depths.
+
+  40 Motion Backgrounds for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>21 Polka Drift</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the dark version from the pack).
+const P = {
+  bg: '#161616', // background
+  fg: '#FF6FA8', // main colour
+};
+
+// ---------- Helpers ----------
+
+const TAU = Math.PI * 2;
+const lerp = (a, b, k) => a + (b - a) * k;
+const fract = (x) => x - Math.floor(x);
+const mod = (x, m) => ((x % m) + m) % m;
+
+// Colour helpers (hex or rgb() strings in, css strings out).
+// Accepts '#rgb', '#rrggbb' or 'rgb(r,g,b)' / 'rgba(r,g,b,a)'.
+const hexToRgb = (h) => {
+  if (h.startsWith('rgb')) return h.slice(h.indexOf('(') + 1, h.indexOf(')')).split(',').slice(0, 3).map((v) => Math.round(parseFloat(v)));
+  h = h.replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+const mixColor = (h1, h2, k) => { const a = hexToRgb(h1), b = hexToRgb(h2); const c = a.map((v, i) => Math.round(lerp(v, b[i], k))); return `rgb(${c[0]},${c[1]},${c[2]})`; };
+
+const M = { mixColor }; // the tile calls these as M.name
+
+const dot = (path, x, y, r) => { path.moveTo(x + r, y); path.arc(x, y, r, 0, TAU); };
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100;
+  // One eased camera move for both layers: tw(t + 12) = tw(t) + 12.
+  const tw = t + 0.35 * (6 / TAU) * Math.sin((TAU * t) / 6);
+  const layers = [
+    { p: 10 * u, r: 1.5 * u, steps: 3, col: M.mixColor(P.bg, P.fg, 0.38) },
+    { p: 22 * u, r: 4.2 * u, steps: 6, col: P.fg },
+  ];
+  for (const L of layers) {
+    const s = fract((L.steps * tw) / 12); // whole lattice steps per loop
+    const off = s * (L.p / 2);
+    const path = new Path2D();
+    const rowH = L.p / 2;
+    const rows = Math.ceil(h / rowH) + 3, cols = Math.ceil(w / L.p) + 3;
+    for (let j = -2; j < rows; j++) {
+      for (let i = -2; i < cols; i++) {
+        const x = i * L.p + (mod(j, 2) ? L.p / 2 : 0) + off, y = j * rowH + off;
+        if (x < -L.r || x > w + L.r || y < -L.r || y > h + L.r) continue;
+        dot(path, x, y, L.r);
+      }
+    }
+    ctx.fillStyle = L.col; ctx.fill(path);
+  }
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

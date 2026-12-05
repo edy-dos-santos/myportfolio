@@ -1,0 +1,150 @@
+<!doctype html>
+<!--
+  25 Bauhaus Grid
+  Cells of quarter discs, half discs, leaves and triangles turning in a diagonal wave.
+
+  40 Motion Backgrounds for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>25 Bauhaus Grid</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the dark version from the pack).
+const P = {
+  bg: '#161616',  // background
+  fg: '#A99BFF',  // main colour
+  fg2: '#F2EFE9', // second colour
+  mid: '#494568', // between bg and fg
+};
+
+// ---------- Helpers ----------
+
+const LOOP = 12;
+const TAU = Math.PI * 2;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const fract = (x) => x - Math.floor(x);
+
+// Phase 0..1 of a cycle of `period` seconds (period must divide LOOP: 1, 1.5, 2, 3, 4, 6, 12).
+const phase = (t, period = LOOP, offset = 0) => fract((t + offset) / period);
+
+// Progress 0..1 of a window [a, b] inside a 0..1 phase.
+const win = (p, a, b) => clamp((p - a) / (b - a));
+
+const ease = {
+  inOutBack: (k, s = 1.70158 * 1.525) => (k < 0.5 ? (Math.pow(2 * k, 2) * ((s + 1) * 2 * k - s)) / 2 : (Math.pow(2 * k - 2, 2) * ((s + 1) * (k * 2 - 2) + s) + 2) / 2),
+};
+
+// Deterministic hash randoms. Never use Math.random in a tile.
+const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123; return s - Math.floor(s); };
+
+const rand = (i, salt = 0) => hash(i * 12.9898 + salt * 78.233 + 0.5);
+
+const Q = Math.PI / 2;
+
+// Quarter-turn ease: a touch of anticipation, a soft overshoot, then it settles.
+const turn = (k, s = 1.25) => ease.inOutBack(clamp(k), s);
+
+// Two-stage hash so grid cells never fall into visible repeats.
+const cell = (i, j, salt = 0) => rand(i * 3 + 0.37, j * 5 + 0.71 + salt) * 911.3;
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const rows = 3, c = h / rows, hc = c / 2;
+  const cols = Math.ceil(w / c / 2) * 2 + 1;
+  const x0 = w / 2 - (cols * c) / 2;
+  const per = 3;
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const gi = i - (cols - 1) / 2;          // centred column index, stable across aspects
+      const sd = cell(gi, j, 1);
+      const x = x0 + i * c, y = j * c;
+      // Colours: cell ground + shape, never the same. Paper is the rare accent.
+      const rg = rand(sd, 1);
+      let ground, ink;
+      if (rg < 0.55) { ground = P.bg; ink = rand(sd, 2) < 0.18 ? P.fg2 : P.fg; }
+      else { ground = P.fg; ink = rand(sd, 2) < 0.8 ? P.bg : P.mid; }
+      const third = [P.mid, P.fg, P.bg].find((col) => col !== ground && col !== ink);
+      const rt = rand(sd, 3);
+      const type = rt < 0.34 ? 0 : rt < 0.58 ? 1 : rt < 0.76 ? 2 : rt < 0.9 ? 3 : 4;
+      const base = Math.floor(rand(sd, 4) * 4);
+      const dir = rand(sd, 5) < 0.5 ? 1 : -1;
+      // Diagonal wave: each cell turns once every 3 s.
+      const del = (i / (cols - 1)) * 1.45 + j * 0.2 + rand(sd, 6) * 0.1;
+      const n = Math.floor((t - del) / per);
+      const k = win(phase(t - del, per), 0, 0.36);
+      const ang = (base + dir * (n + turn(k))) * Q;
+
+      // Cells overlap by half a pixel and every ground is painted, so neighbours never show a seam.
+      const e = Math.max(0.5, c * 0.004), he = hc + e;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x - e, y - e, c + 2 * e, c + 2 * e); ctx.clip();
+      ctx.fillStyle = ground; ctx.fillRect(x - e, y - e, c + 2 * e, c + 2 * e);
+      ctx.translate(x + hc, y + hc); ctx.rotate(ang);
+      ctx.fillStyle = ink; ctx.beginPath();
+      if (type === 0) { ctx.moveTo(-he, -he); ctx.arc(-he, -he, c + 2 * e, 0, Q); ctx.closePath(); }
+      else if (type === 1) { ctx.moveTo(hc, -he); ctx.arc(0, -he, hc, 0, Math.PI); ctx.closePath(); }
+      else if (type === 2) { ctx.moveTo(hc, -hc); ctx.arc(-hc, -hc, c, 0, Q); ctx.arc(hc, hc, c, Math.PI, Math.PI * 1.5); ctx.closePath(); }
+      else if (type === 3) { ctx.moveTo(-he, -he); ctx.lineTo(he + e, -he); ctx.lineTo(-he, he + e); ctx.closePath(); }
+      else { ctx.arc(0, 0, hc * 0.9, 0, TAU); }
+      ctx.fill();
+      if (type === 4) { ctx.fillStyle = third; ctx.beginPath(); ctx.arc(0, 0, hc * 0.9, 0, Math.PI); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+    }
+  }
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

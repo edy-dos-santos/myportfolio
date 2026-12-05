@@ -1,0 +1,121 @@
+<!doctype html>
+<!--
+  28 Equalizer
+  120 BPM: one 2 s bar = 16 sixteenths; the 12 s loop is six bars with a fill at the end. Kick drives
+  the low bands, snare the mids, hats the highs, an offbeat lead walks across the middle. Fast attack,
+  slow release, and peak caps that hold, then fall with gravity.
+
+  40 Shape Animations for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>28 Equalizer</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the dark version from the pack).
+const P = {
+  bg: '#161616',  // background
+  fg: '#5CC8FF',  // main colour
+  fg2: '#F2EFE9', // second colour
+};
+
+// ---------- Helpers ----------
+
+const TAU = Math.PI * 2;
+const lerp = (a, b, k) => a + (b - a) * k;
+const mod = (x, m) => ((x % m) + m) % m;
+const roundRect = (ctx, x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2))); };
+
+const KICK = ['x.......x.......', 'x.......x.x.....', 'x.......x.......', 'x..x....x.x.....', 'x.......x.......', 'x.....x.x...x...'];
+const SNARE = ['....x.......x...', '....x.......x...', '....x.......x..x', '....x.......x...', '....x.......x...', '....x.......xxxx'];
+const HAT = ['x.x.x.x.x.x.x.x.', 'x.x.x.xxx.x.x.x.', 'x.x.x.x.x.x.x.x.', 'x.x.x.x.x.x.xxx.', 'x.xxx.x.x.x.x.x.', 'x.x.x.x.x.x.....'];
+const LEAD = [0.34, 0.58, 0.46, 0.7, 0.4, 0.62, 0.5, 0.74]; // band of each offbeat note, cycling
+const STEP = 0.125;
+const env = (dt, dec) => (dt < 0 ? 0 : dt < 0.03 ? dt / 0.03 : Math.exp(-(dt - 0.03) / dec));
+const g2 = (x, s) => Math.exp(-(x * x) / (s * s));
+
+const level = (f, tt) => {
+  let v = 0.05 + 0.04 * (1 + Math.sin((TAU * tt) / 2 + f * 9));
+  const s0 = Math.floor(tt / STEP);
+  for (let k = s0 - 10; k <= s0; k++) {
+    const st = mod(k, 96), dt = tt - k * STEP, bar = Math.floor(st / 16), i = st % 16;
+    if (KICK[bar][i] === 'x') v += 1.2 * g2(f - 0.08, 0.2) * env(dt, 0.2);
+    if (SNARE[bar][i] === 'x') v += (0.3 + 0.65 * g2(f - 0.5, 0.24)) * env(dt, 0.13);
+    if (HAT[bar][i] === 'x') v += 0.8 * g2(f - 0.9, 0.14) * env(dt, 0.06);
+    if (st % 4 === 2) v += 0.6 * g2(f - LEAD[(st >> 2) % 8], 0.09) * env(dt, 0.28);
+  }
+  return 1 - Math.exp(-1.5 * v);
+};
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100, cx = w / 2, base = h / 2 + 18 * u;
+  const N = 13, BW = 3.6 * u, PITCH = 5.6 * u, MAXH = 40 * u, MINH = 2.2 * u;
+  for (let b = 0; b < N; b++) {
+    const f = b / (N - 1), x = cx + (b - (N - 1) / 2) * PITCH;
+    const L = level(f, t);
+    let cap = 0;
+    for (let m = 0; m <= 30; m++) {
+      const back = m / 36, fall = back < 0.1 ? 0 : 3.4 * (back - 0.1) * (back - 0.1);
+      cap = Math.max(cap, level(f, t - back) - fall);
+    }
+    const bh = lerp(MINH, MAXH, L), ch = lerp(MINH, MAXH, Math.max(cap, L));
+    ctx.fillStyle = P.fg; roundRect(ctx, x - BW / 2, base - bh, BW, bh, BW / 2); ctx.fill();
+    ctx.fillStyle = P.fg2; roundRect(ctx, x - BW / 2, base - ch - 2.4 * u, BW, 1.4 * u, 0.7 * u); ctx.fill();
+  }
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

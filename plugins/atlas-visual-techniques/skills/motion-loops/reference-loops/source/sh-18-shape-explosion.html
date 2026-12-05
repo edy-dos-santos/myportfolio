@@ -1,0 +1,171 @@
+<!doctype html>
+<!--
+  18 Shape Explosion
+  A shape spins in, winds up and trembles, flashes, then blows into primitives that spin out on drag,
+  drift, and wink out one by one. Circle, square, triangle in turn.
+
+  40 Shape Animations for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>18 Shape Explosion</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the accent version from the pack).
+const P = {
+  bg: '#FF6FA8',  // background
+  fg: '#0F0F0F',  // main colour
+  fg2: '#F2EFE9', // second colour
+};
+
+// ---------- Helpers ----------
+
+const TAU = Math.PI * 2;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const mod = (x, m) => ((x % m) + m) % m;
+
+// Progress 0..1 of a window [a, b] inside a 0..1 phase.
+const win = (p, a, b) => clamp((p - a) / (b - a));
+
+const ease = {
+  inCubic: (k) => k * k * k,
+  outCubic: (k) => 1 - Math.pow(1 - k, 3),
+  inOutCubic: (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2),
+  outBack: (k, s = 1.70158) => 1 + (s + 1) * Math.pow(k - 1, 3) + s * Math.pow(k - 1, 2),
+  inBack: (k, s = 1.70158) => (s + 1) * k * k * k - s * k * k,
+};
+
+// Deterministic hash randoms. Never use Math.random in a tile.
+const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123; return s - Math.floor(s); };
+
+const rand = (i, salt = 0) => hash(i * 12.9898 + salt * 78.233 + 0.5);
+const rrange = (i, a, b, salt = 0) => lerp(a, b, rand(i, salt));
+
+// Colour helpers (hex or rgb() strings in, css strings out).
+// Accepts '#rgb', '#rrggbb' or 'rgb(r,g,b)' / 'rgba(r,g,b,a)'.
+const hexToRgb = (h) => {
+  if (h.startsWith('rgb')) return h.slice(h.indexOf('(') + 1, h.indexOf(')')).split(',').slice(0, 3).map((v) => Math.round(parseFloat(v)));
+  h = h.replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+const rgba = (hex, a = 1) => { const [r, g, b] = hexToRgb(hex); return `rgba(${r},${g},${b},${a})`; };
+
+// Drawing helpers.
+const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TAU); };
+
+const poly = (ctx, x, y, r, n, rot = 0) => {
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) { const a = rot + (i / n) * TAU - Math.PI / 2; const px = x + r * Math.cos(a), py = y + r * Math.sin(a); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+  ctx.closePath();
+};
+
+// Flight under linear drag k (1/s) and gravity g (+y down). Position offset after s seconds.
+const fly = (vx, vy, k, g, s) => {
+  const e = 1 - Math.exp(-k * s);
+  return [(vx * e) / k, (vy * e) / k + (g / k) * (s - e / k)];
+};
+
+// Primitive by kind: 0 circle, 1 square, 2 triangle. r is a visual radius.
+const prim = (ctx, kind, x, y, r, rot) => {
+  if (kind === 0) circle(ctx, x, y, r * 0.92);
+  else if (kind === 1) poly(ctx, x, y, r * 1.12, 4, rot + Math.PI / 4);
+  else poly(ctx, x, y, r * 1.3, 3, rot);
+};
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100, cx = w / 2, cy = h / 2;
+  const CYC = 4, BOOM = 1.35, R = 12 * u;
+  const c = Math.floor(t / CYC), s = t - c * CYC, kind = c % 3;
+  if (s < BOOM) {
+    const grow = ease.outBack(win(s, 0, 0.45), 2.2);
+    const ch = win(s, 0.55, BOOM);
+    const shake = 0.9 * u * ch * ch * ch;
+    const x = cx + shake * Math.sin(TAU * 29 * t), y = cy + shake * Math.sin(TAU * 23 * t + 1.3);
+    const sc = grow * (1 - 0.22 * ease.inCubic(ch));
+    const rot = 0.9 * (1 - ease.outBack(win(s, 0, 0.5))) - 0.35 * ease.inOutCubic(ch);
+    ctx.fillStyle = s > BOOM - 0.07 ? P.fg2 : P.fg;
+    prim(ctx, kind, x, y, R * sc, rot); ctx.fill();
+  }
+  for (let e = 0; e < 3; e++) {
+    const a = mod(t - (e * CYC + BOOM), 12);
+    if (a > 3.0) continue;
+    if (a < 0.13) {
+      const k = a / 0.13;
+      ctx.fillStyle = rgba(P.fg2, 1 - k);
+      prim(ctx, e % 3, cx, cy, R * (0.8 + 0.7 * ease.outCubic(k)), -0.35); ctx.fill();
+    }
+    for (let j = 0; j < 22; j++) {
+      const id = e * 53 + j;
+      const life = rrange(id, 1.9, 2.75, 1);
+      if (a > life) continue;
+      const dir = rand(id, 2) * TAU;
+      const r0 = (0.15 + 0.45 * rand(id, 3)) * R;
+      const sp = (40 + 150 * Math.pow(rand(id, 4), 0.8)) * u, k = 3.4;
+      const [dx, dy] = fly(Math.cos(dir) * sp, Math.sin(dir) * sp * 0.78, k, 14 * u, a);
+      const x = cx + Math.cos(dir) * r0 + dx, y = cy + Math.sin(dir) * r0 * 0.78 + dy;
+      const spin = rrange(id, 5, 12, 6) * (rand(id, 7) < 0.5 ? -1 : 1);
+      const rot = rand(id, 8) * TAU + (spin * (1 - Math.exp(-k * a))) / k + 0.5 * a * Math.sign(spin);
+      const sc = lerp(0.4, 1, ease.outBack(clamp(a / 0.2))) * (1 - ease.inBack(win(a, life - 0.4, life)));
+      const size = lerp(1.8, 4.4, Math.pow(rand(id, 5), 1.4)) * u;
+      ctx.fillStyle = j % 4 === 1 ? P.fg2 : P.fg;
+      prim(ctx, j % 3, x, y, size * sc, rot); ctx.fill();
+    }
+  }
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

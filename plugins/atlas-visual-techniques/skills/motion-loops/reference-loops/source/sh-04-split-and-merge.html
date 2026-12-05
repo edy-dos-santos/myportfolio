@@ -1,0 +1,190 @@
+<!doctype html>
+<!--
+  04 Split & Merge
+  One cell divides into two, then four, turns, and is pulled back into one.
+
+  40 Shape Animations for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 Split &amp; Merge</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the dark version from the pack).
+const P = {
+  bg: '#161616', // background
+  fg: '#D4FF3A', // main colour
+};
+
+// ---------- Helpers ----------
+
+const LOOP = 12;
+const TAU = Math.PI * 2;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const fract = (x) => x - Math.floor(x);
+const smoothstep = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+
+// Phase 0..1 of a cycle of `period` seconds (period must divide LOOP: 1, 1.5, 2, 3, 4, 6, 12).
+const phase = (t, period = LOOP, offset = 0) => fract((t + offset) / period);
+
+// Progress 0..1 of a window [a, b] inside a 0..1 phase.
+const win = (p, a, b) => clamp((p - a) / (b - a));
+
+const ease = {
+  inOutSine: (k) => -(Math.cos(Math.PI * k) - 1) / 2,
+  inOutCubic: (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2),
+  inBack: (k, s = 1.70158) => (s + 1) * k * k * k - s * k * k,
+  inOutBack: (k, s = 1.70158 * 1.525) => (k < 0.5 ? (Math.pow(2 * k, 2) * ((s + 1) * 2 * k - s)) / 2 : (Math.pow(2 * k - 2, 2) * ((s + 1) * (k * 2 - 2) + s) + 2) / 2),
+  // Damped spring settling from 0 to 1. zeta = damping ratio (0.2 bouncy .. 1 critical), freq in cycles over k in 0..1.
+  spring: (k, zeta = 0.35, freq = 3.2) => {
+    if (k <= 0) return 0; if (k >= 1) return 1;
+    const w = TAU * freq, wd = w * Math.sqrt(Math.max(1e-6, 1 - zeta * zeta));
+    const v = 1 - Math.exp(-zeta * w * k) * (Math.cos(wd * k) + ((zeta * w) / wd) * Math.sin(wd * k));
+    // Pin the end to exactly 1 so loops close cleanly.
+    return lerp(v, 1, smoothstep(0.85, 1, k));
+  },
+};
+
+// Drawing helpers.
+const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TAU); };
+
+const M = { circle }; // the tile calls these as M.name
+
+const PI = Math.PI;
+const spring = ease.spring;
+
+// Damped oscillation starting at 0: the after-shake of an impact.
+const shake = (tau, freq, decay) => (tau <= 0 ? 0 : Math.exp(-tau / decay) * Math.sin(TAU * freq * tau));
+
+// Same, but guaranteed to be exactly 0 from `end` on, so a cycle closes cleanly.
+const settle = (tau, freq, decay, end) => shake(tau, freq, decay) * (1 - smoothstep(end * 0.7, end, tau));
+
+// Metaball neck between two circles (after the Paper.js metaball construction).
+// v fades to 0 as the circles separate, so the neck thins and lets go instead of popping.
+function neck(ctx, c1, r1, c2, r2) {
+  const dx = c2[0] - c1[0], dy = c2[1] - c1[1], d = Math.hypot(dx, dy);
+  const maxD = (r1 + r2) * 1.55;
+  if (r1 <= 0 || r2 <= 0 || d > maxD || d <= Math.abs(r1 - r2) + 1e-3) return false;
+  const v = 0.5 * (1 - smoothstep(r1 + r2, maxD, d));
+  if (v <= 0.001) return false;
+  let u1 = 0, u2 = 0;
+  if (d < r1 + r2) {
+    u1 = Math.acos(clamp((r1 * r1 + d * d - r2 * r2) / (2 * r1 * d), -1, 1));
+    u2 = Math.acos(clamp((r2 * r2 + d * d - r1 * r1) / (2 * r2 * d), -1, 1));
+  }
+  const ab = Math.atan2(dy, dx), spread = Math.acos(clamp((r1 - r2) / d, -1, 1));
+  const a1 = ab + u1 + (spread - u1) * v, a2 = ab - u1 - (spread - u1) * v;
+  const a3 = ab + PI - u2 - (PI - u2 - spread) * v, a4 = ab - PI + u2 + (PI - u2 - spread) * v;
+  const at = (c, a, r) => [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r];
+  const p1 = at(c1, a1, r1), p2 = at(c1, a2, r1), p3 = at(c2, a3, r2), p4 = at(c2, a4, r2);
+  const tr = r1 + r2;
+  const hs = Math.min(v * 2.4, Math.hypot(p1[0] - p3[0], p1[1] - p3[1]) / tr) * Math.min(1, (d * 2) / tr);
+  const h1 = at(p1, a1 - PI / 2, r1 * hs), h2 = at(p2, a2 + PI / 2, r1 * hs);
+  const h3 = at(p3, a3 + PI / 2, r2 * hs), h4 = at(p4, a4 - PI / 2, r2 * hs);
+  ctx.beginPath();
+  ctx.moveTo(p1[0], p1[1]);
+  ctx.bezierCurveTo(h1[0], h1[1], h3[0], h3[1], p3[0], p3[1]);
+  ctx.lineTo(p4[0], p4[1]);
+  ctx.bezierCurveTo(h4[0], h4[1], h2[0], h2[1], p2[0], p2[1]);
+  ctx.closePath();
+  return true;
+}
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100, cx = w / 2, cy = h / 2;
+  const R = 17 * u, r2 = R / Math.SQRT2, r4 = R / 2;
+  const D2 = 1.28 * R, D4 = 0.92 * R;
+  const s = phase(t, 6) * 6;
+  // Gooey separation: a slow pull that stretches the neck, then a snap apart with overshoot.
+  const goo = (k) => (k < 0.55 ? 0.7 * ease.inOutSine(k / 0.55) : lerp(0.7, 1, spring((k - 0.55) / 0.45, 0.4, 1.3)));
+  let balls = [], gsx = 1, gsy = 1, grot = 0;
+  if (s < 2.2) { // one -> two (sideways)
+    const a = Math.sin(PI * win(s, 0.2, 0.75)) * (s < 0.75 ? 1 : 0);
+    const sep = goo(win(s, 0.55, 1.95));
+    const rr = lerp(R, r2, clamp(sep * 1.4));
+    gsx = 1 - 0.07 * a; gsy = 1 + 0.07 * a;
+    balls = [[-D2 * sep, 0, rr], [D2 * sep, 0, rr]];
+  } else if (s < 4.3) { // two -> four (each splits vertically)
+    const a = Math.sin(PI * win(s, 2.15, 2.6)) * (s < 2.6 ? 1 : 0);
+    const k = win(s, 2.45, 3.75), sep = goo(k);
+    const x = lerp(D2, D4, ease.inOutCubic(k)), rr = lerp(r2, r4, clamp(sep * 1.4));
+    gsx = 1 + 0.06 * a; gsy = 1 - 0.06 * a;
+    grot = (PI / 2) * ease.inOutBack(win(s, 3.7, 4.35), 1.2);
+    const y = D4 * sep;
+    balls = [[-x, -y, rr], [-x, y, rr], [x, -y, rr], [x, y, rr]];
+  } else { // four -> one: drawn outward first, then snapped together
+    grot = PI / 2;
+    const k = win(s, 4.4, 5.15);
+    const pull = ease.inBack(k, 2.2);
+    const d = D4 * (1 - pull), rr = lerp(r4, R, smoothstep(0.55, 1, k));
+    const pop = 1 + 0.16 * settle(s - 5.15, 2.4, 0.14, 0.8);
+    gsx = pop; gsy = 2 - pop;
+    balls = [[-d, -d, rr], [-d, d, rr], [d, -d, rr], [d, d, rr]];
+  }
+  ctx.save();
+  ctx.translate(cx, cy); ctx.rotate(grot); ctx.scale(gsx, gsy);
+  ctx.fillStyle = P.fg;
+  for (const [x, y, r] of balls) { M.circle(ctx, x, y, r); ctx.fill(); }
+  for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
+    const A = balls[i], B = balls[j];
+    if (neck(ctx, [A[0], A[1]], A[2], [B[0], B[1]], B[2])) ctx.fill();
+  }
+  ctx.restore();
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

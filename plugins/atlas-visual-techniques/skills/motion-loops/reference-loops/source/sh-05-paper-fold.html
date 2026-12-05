@@ -1,0 +1,162 @@
+<!doctype html>
+<!--
+  05 Paper Fold
+  A sheet seen at an angle folds right over left, then top over bottom, shows its other side, then
+  opens.
+
+  40 Shape Animations for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 Paper Fold</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the dark version from the pack).
+const P = {
+  bg: '#161616',  // background
+  fg: '#D4FF3A',  // main colour
+  fg2: '#F2EFE9', // second colour
+};
+
+// ---------- Helpers ----------
+
+const LOOP = 12;
+const TAU = Math.PI * 2;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const fract = (x) => x - Math.floor(x);
+
+// Phase 0..1 of a cycle of `period` seconds (period must divide LOOP: 1, 1.5, 2, 3, 4, 6, 12).
+const phase = (t, period = LOOP, offset = 0) => fract((t + offset) / period);
+
+// Progress 0..1 of a window [a, b] inside a 0..1 phase.
+const win = (p, a, b) => clamp((p - a) / (b - a));
+
+const ease = {
+  inOutSine: (k) => -(Math.cos(Math.PI * k) - 1) / 2,
+  inOutCubic: (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2),
+};
+
+// Colour helpers (hex or rgb() strings in, css strings out).
+// Accepts '#rgb', '#rrggbb' or 'rgb(r,g,b)' / 'rgba(r,g,b,a)'.
+const hexToRgb = (h) => {
+  if (h.startsWith('rgb')) return h.slice(h.indexOf('(') + 1, h.indexOf(')')).split(',').slice(0, 3).map((v) => Math.round(parseFloat(v)));
+  h = h.replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+const mixColor = (h1, h2, k) => { const a = hexToRgb(h1), b = hexToRgb(h2); const c = a.map((v, i) => Math.round(lerp(v, b[i], k))); return `rgb(${c[0]},${c[1]},${c[2]})`; };
+
+const PI = Math.PI;
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100, cx = w / 2, cy = h / 2;
+  const s = phase(t, 6) * 6;
+  // Fold: smooth lift, slap down, small rebound. Open: smooth, a touch past flat, settle back.
+  const fold = (k) => (k < 0.8 ? ease.inOutCubic(k / 0.8) : 1 - 0.07 * Math.sin((PI * (k - 0.8)) / 0.2));
+  const open = (k) => (k < 0.8 ? 1.05 * ease.inOutCubic(k / 0.8) : 1.05 - 0.05 * ease.inOutSine((k - 0.8) / 0.2));
+  const th1 = PI * (s < 3 ? fold(win(s, 0.3, 1.25)) : 1 - open(win(s, 4.05, 5.0)));
+  const th2 = PI * (s < 3 ? fold(win(s, 1.45, 2.4)) : 1 - open(win(s, 3.05, 3.95)));
+  const c1 = (1 - Math.cos(th1)) / 2, c2 = (1 - Math.cos(th2)) / 2;
+  const ox = 0.5 * c1, oy = -0.5 * c2; // keep the visible paper centred
+  const S = 20.5 * u * (1 + 0.34 * c1 + 0.34 * c2), Dc = 4.2;
+  // Camera: looking down onto the sheet, with a slow sway so it is never frozen.
+  const ax = 0.46, ay = 0.26 + 0.1 * Math.sin(TAU * (t / 6)), az = -0.06;
+  const eps = 0.004, z1 = -eps / 2, z2 = -1.5 * eps;
+  const rot = (a, z, th, zc) => { const Z = z - zc, c = Math.cos(th), sn = Math.sin(th); return [a * c + Z * sn, -a * sn + Z * c + zc]; };
+  const f1 = ([x, y, z]) => { const [a, b] = rot(x, z, th1, z1); return [a, y, b]; };
+  const f2 = ([x, y, z]) => { const [a, b] = rot(y, z, -th2, z2); return [x, a, b]; }; // top half folds down, toward the camera
+  const world = ([x, y, z]) => {
+    x += ox; y += oy;
+    let Y = y * Math.cos(ax) + z * Math.sin(ax), Z = -y * Math.sin(ax) + z * Math.cos(ax);
+    let X = x * Math.cos(ay) - Z * Math.sin(ay); Z = x * Math.sin(ay) + Z * Math.cos(ay);
+    const X2 = X * Math.cos(az) - Y * Math.sin(az); Y = X * Math.sin(az) + Y * Math.cos(az);
+    return [X2, Y, Z];
+  };
+  const quad = (x0, y0, x1, y1) => [[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]];
+  const pieces = [
+    { q: quad(-1, -1, 0, 0), f: [f2] },
+    { q: quad(0, -1, 1, 0), f: [f1, f2] },
+    { q: quad(0, 0, 1, 1), f: [f1] },
+    { q: quad(-1, 0, 0, 1), f: [] },
+  ];
+  const L = [-0.35, -0.75, -0.56];
+  const items = pieces.map((pc) => {
+    const loc = pc.q.map((p) => pc.f.reduce((acc, fn) => fn(acc), p));
+    const wp = loc.map(world);
+    const q2 = wp.map(([x, y, z]) => { const k = Dc / (Dc + z); return [cx + x * S * k, cy + y * S * k]; });
+    let area = 0;
+    for (let i = 0; i < 4; i++) { const a = q2[i], b = q2[(i + 1) % 4]; area += a[0] * b[1] - b[0] * a[1]; }
+    const e1 = wp[1].map((v, i) => v - wp[0][i]), e2 = wp[3].map((v, i) => v - wp[0][i]);
+    let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    const nl = Math.hypot(n[0], n[1], n[2]) || 1; n = n.map((v) => v / nl);
+    const c = wp.reduce((acc, p) => [acc[0] + p[0] / 4, acc[1] + p[1] / 4, acc[2] + p[2] / 4], [0, 0, 0]);
+    const view = [-c[0], -c[1], -Dc - c[2]];
+    if (n[0] * view[0] + n[1] * view[1] + n[2] * view[2] < 0) n = n.map((v) => -v);
+    const lit = clamp(n[0] * L[0] + n[1] * L[1] + n[2] * L[2]);
+    const zLoc = loc.reduce((acc, p) => acc + p[2], 0) / 4;
+    return { q2, front: area > 0, lit, zLoc };
+  });
+  items.sort((A, B) => B.zLoc - A.zLoc);
+  ctx.lineJoin = 'round'; ctx.lineWidth = 0.5;
+  for (const it of items) {
+    const col = it.front ? mixColor(P.fg, P.fg2, 0.12 * it.lit * it.lit) : mixColor(P.fg2, P.fg, 0.32 * (1 - it.lit));
+    ctx.beginPath(); it.q2.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath();
+    ctx.fillStyle = col; ctx.strokeStyle = col; ctx.fill(); ctx.stroke();
+  }
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

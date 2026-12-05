@@ -1,0 +1,140 @@
+<!doctype html>
+<!--
+  28 Floating Shapes
+  A composed field of flat primitives at three depths. A slow orbiting camera gives true parallax (near
+  shapes travel further); each shape bobs and turns on its own.
+
+  40 Motion Backgrounds for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>28 Floating Shapes</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the dark version from the pack).
+const P = {
+  bg: '#161616',  // background
+  fg: '#A99BFF',  // main colour
+  fg2: '#F2EFE9', // second colour
+  mid: '#494568', // between bg and fg
+};
+
+// ---------- Helpers ----------
+
+const TAU = Math.PI * 2;
+const lerp = (a, b, k) => a + (b - a) * k;
+
+// Deterministic hash randoms. Never use Math.random in a tile.
+const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123; return s - Math.floor(s); };
+
+const rand = (i, salt = 0) => hash(i * 12.9898 + salt * 78.233 + 0.5);
+
+// Colour helpers (hex or rgb() strings in, css strings out).
+// Accepts '#rgb', '#rrggbb' or 'rgb(r,g,b)' / 'rgba(r,g,b,a)'.
+const hexToRgb = (h) => {
+  if (h.startsWith('rgb')) return h.slice(h.indexOf('(') + 1, h.indexOf(')')).split(',').slice(0, 3).map((v) => Math.round(parseFloat(v)));
+  h = h.replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+const mixColor = (h1, h2, k) => { const a = hexToRgb(h1), b = hexToRgb(h2); const c = a.map((v, i) => Math.round(lerp(v, b[i], k))); return `rgb(${c[0]},${c[1]},${c[2]})`; };
+
+const poly = (ctx, x, y, r, n, rot = 0) => {
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) { const a = rot + (i / n) * TAU - Math.PI / 2; const px = x + r * Math.cos(a), py = y + r * Math.sin(a); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+  ctx.closePath();
+};
+
+const M = { poly }; // the tile calls these as M.name
+
+const Q = Math.PI / 2;
+
+// Shared primitive drawer: 0 circle, 1 square, 2 triangle, 3 half disc, 4 ring.
+function prim(ctx, type, x, y, r, rot) {
+  ctx.beginPath();
+  if (type === 0) { ctx.arc(x, y, r, 0, TAU); }
+  else if (type === 1) { M.poly(ctx, x, y, r * 1.22, 4, rot + Math.PI / 4); }
+  else if (type === 2) { M.poly(ctx, x, y, r * 1.3, 3, rot); }
+  else if (type === 3) { ctx.arc(x, y, r * 1.1, rot, rot + Math.PI); ctx.closePath(); }
+  else { ctx.arc(x, y, r, 0, TAU); ctx.moveTo(x + r * 0.55, y); ctx.arc(x, y, r * 0.55, 0, TAU, true); }
+}
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100;
+  const far = mixColor(P.bg, P.fg, 0.2);
+  // [x (frac of w), y (frac of h), radius (u), type, depth]  type: 0 circle 1 square 2 triangle 3 half 4 ring
+  const S = [
+    [0.05, 0.62, 5.5, 2, 0.3], [0.38, 0.13, 5, 0, 0.3], [0.60, 0.88, 6, 1, 0.3], [0.93, 0.40, 5, 2, 0.3],
+    [0.30, 0.26, 9, 4, 0.6], [0.64, 0.42, 8.5, 1, 0.6], [0.22, 0.84, 9.5, 2, 0.6], [0.86, 0.82, 10, 0, 0.6],
+    [0.12, 0.32, 18, 0, 1], [0.47, 0.70, 17, 2, 1], [0.79, 0.27, 15.5, 1, 1], [1.0, 0.98, 15, 3, 1],
+  ];
+  const ca = TAU * (t / 12);
+  const camX = Math.cos(ca) * 11 * u, camY = Math.sin(ca) * 6 * u;
+  S.forEach(([fx, fy, rr, type, d], i) => {
+    const bob = TAU * (t / 6) + rand(i, 1) * TAU;
+    const x = fx * w - camX * d * 1.6 + Math.sin(bob) * 1.2 * u * d;
+    const y = fy * h - camY * d * 1.6 + Math.cos(bob) * 2 * u * d;
+    const r = rr * u;
+    const dir = rand(i, 2) < 0.5 ? 1 : -1;
+    const sym = [TAU, Q, TAU / 3, TAU, TAU][type];
+    const rot = rand(i, 3) * TAU + (type === 3 ? 0.5 * Math.sin(TAU * (t / 12) + rand(i, 4) * TAU) : dir * sym * (t / 12));
+    prim(ctx, type, x, y, r, rot);
+    ctx.fillStyle = d < 0.5 ? far : d < 1 ? P.mid : i === 10 ? P.fg2 : P.fg;
+    ctx.fill('evenodd');
+  });
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!doctype html>
+<!--
+  26 Wave Dots
+  A pulse runs along a row of dots, each answering like a damped spring: a small dip (anticipation), a
+  rise with scale, an undershoot and a settle (follow-through). Pulses alternate direction every 2 s.
+
+  40 Shape Animations for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>26 Wave Dots</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the accent version from the pack).
+const P = {
+  bg: '#5CC8FF',  // background
+  fg: '#0F0F0F',  // main colour
+  fg2: '#F2EFE9', // second colour
+};
+
+// ---------- Helpers ----------
+
+const TAU = Math.PI * 2;
+const mod = (x, m) => ((x % m) + m) % m;
+
+// Drawing helpers.
+const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TAU); };
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100, cx = w / 2, cy = h / 2 + 7 * u;
+  const N = 11, GAP = 7.6 * u, R0 = 2.7 * u, A = 19 * u, CYC = 2, STEP = 0.09;
+  const resp = (x) => {
+    if (x < -0.12) return 0;
+    if (x < 0) return -0.14 * Math.sin((Math.PI * (x + 0.12)) / 0.12);
+    return (Math.exp(-x / 0.32) * Math.sin((Math.PI * x) / 0.36)) / 0.608;
+  };
+  const c = Math.floor(t / CYC);
+  for (let i = 0; i < N; i++) {
+    let y = 0;
+    for (let back = 0; back < 2; back++) {
+      const cc = c - back, ltr = mod(cc, 2) === 0;
+      const idx = ltr ? i : N - 1 - i;
+      y += resp(t - cc * CYC - 0.15 - idx * STEP);
+    }
+    const env = 0.55 + 0.45 * Math.sin((Math.PI * i) / (N - 1));
+    const yy = y * env;
+    const r = R0 * (yy > 0 ? 1 + 0.85 * yy : 1 + 0.35 * yy);
+    ctx.fillStyle = yy > 0.62 ? P.fg2 : P.fg;
+    circle(ctx, cx + (i - (N - 1) / 2) * GAP, cy - yy * A, r); ctx.fill();
+  }
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,196 @@
+<!doctype html>
+<!--
+  16 Contours
+  Topographic lines of a slowly morphing terrain; contours rise out of the peaks.
+
+  40 Motion Backgrounds for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>16 Contours</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the dark version from the pack).
+const P = {
+  bg: '#161616', // background
+  fg: '#FF5A1F', // main colour
+};
+
+// ---------- Helpers ----------
+
+const TAU = Math.PI * 2;
+const lerp = (a, b, k) => a + (b - a) * k;
+const mod = (x, m) => ((x % m) + m) % m;
+
+// Colour helpers (hex or rgb() strings in, css strings out).
+// Accepts '#rgb', '#rrggbb' or 'rgb(r,g,b)' / 'rgba(r,g,b,a)'.
+const hexToRgb = (h) => {
+  if (h.startsWith('rgb')) return h.slice(h.indexOf('(') + 1, h.indexOf(')')).split(',').slice(0, 3).map((v) => Math.round(parseFloat(v)));
+  h = h.replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+const mixColor = (h1, h2, k) => { const a = hexToRgb(h1), b = hexToRgb(h2); const c = a.map((v, i) => Math.round(lerp(v, b[i], k))); return `rgb(${c[0]},${c[1]},${c[2]})`; };
+
+const M = { mixColor }; // the tile calls these as M.name
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100;
+  const cs = 2.6 * u;
+  const cols = Math.ceil(w / cs) + 2, rows = Math.ceil(h / cs) + 2;
+  const T = (TAU * t) / 12;
+  const bumps = [
+    [0.30, 0.42, 0.10, 0.12, 0.34, 1.0, 0],
+    [0.72, 0.60, 0.12, 0.10, 0.30, 0.9, 1.7],
+    [0.52, 0.18, 0.14, 0.08, 0.26, -0.8, 3.1],
+    [0.12, 0.85, 0.08, 0.10, 0.28, -0.7, 4.2],
+    [0.90, 0.20, 0.08, 0.12, 0.24, 0.7, 5.0],
+  ];
+  const asp = w / h;
+  const W1 = cols + 1;
+  const field = new Float32Array(W1 * (rows + 1));
+  for (let j = 0; j <= rows; j++) {
+    for (let i = 0; i <= cols; i++) {
+      const X = ((i - 1) * cs) / h, Y = ((j - 1) * cs) / h;
+      let v = 0.18 * Math.sin(X * 2.3 + Y * 1.4 + T) + 0.12 * Math.sin(-X * 1.6 + Y * 3.1 + 2 * T + 1);
+      for (const [bx, by, rx, ry, sg, amp, ph] of bumps) {
+        const px = (bx + rx * Math.sin(T + ph)) * asp, py = by + ry * Math.sin(2 * T + ph * 1.3);
+        const d2 = (X - px) * (X - px) + (Y - py) * (Y - py);
+        v += amp * Math.exp(-d2 / (sg * sg));
+      }
+      field[j * W1 + i] = v;
+    }
+  }
+  const step = 0.085, shift = (t / 12) * 4 * step; // four levels per loop: index lines stay index lines
+  let vmin = Infinity, vmax = -Infinity;
+  for (const v of field) { if (v < vmin) vmin = v; if (v > vmax) vmax = v; }
+  const nEdges = 2 * W1 * (rows + 1);
+  const ex = new Float32Array(nEdges), ey = new Float32Array(nEdges);
+  const nb = new Int32Array(nEdges * 2);
+  const seen = new Uint8Array(nEdges);
+  const minor = new Path2D(), major = new Path2D();
+  const k0 = Math.ceil((vmin - shift) / step), k1 = Math.floor((vmax - shift) / step);
+  for (let k = k0; k <= k1; k++) {
+    const lv = k * step + shift;
+    nb.fill(-1); seen.fill(0);
+    const used = [];
+    const pt = (e) => {
+      const q = e >> 1, i0 = q % W1, j0 = (q / W1) | 0;
+      const i1 = e & 1 ? i0 : i0 + 1, j1 = e & 1 ? j0 + 1 : j0;
+      const a = field[j0 * W1 + i0], b = field[j1 * W1 + i1];
+      const f = (lv - a) / (b - a);
+      ex[e] = (lerp(i0, i1, f) - 1) * cs; ey[e] = (lerp(j0, j1, f) - 1) * cs;
+    };
+    const link = (e1, e2) => {
+      if (nb[e1 * 2] < 0) { pt(e1); nb[e1 * 2] = e2; used.push(e1); } else nb[e1 * 2 + 1] = e2;
+      if (nb[e2 * 2] < 0) { pt(e2); nb[e2 * 2] = e1; used.push(e2); } else nb[e2 * 2 + 1] = e1;
+    };
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) {
+        const a = field[j * W1 + i], b = field[j * W1 + i + 1], c = field[(j + 1) * W1 + i + 1], d = field[(j + 1) * W1 + i];
+        const idx = (a > lv ? 8 : 0) | (b > lv ? 4 : 0) | (c > lv ? 2 : 0) | (d > lv ? 1 : 0);
+        if (idx === 0 || idx === 15) continue;
+        const eT = (j * W1 + i) * 2, eB = ((j + 1) * W1 + i) * 2, eL = (j * W1 + i) * 2 + 1, eR = (j * W1 + i + 1) * 2 + 1;
+        switch (idx) {
+          case 1: case 14: link(eL, eB); break;
+          case 2: case 13: link(eB, eR); break;
+          case 3: case 12: link(eL, eR); break;
+          case 4: case 11: link(eT, eR); break;
+          case 6: case 9: link(eT, eB); break;
+          case 7: case 8: link(eL, eT); break;
+          case 5: case 10: {
+            const centre = (a + b + c + d) / 4 > lv;
+            if ((idx === 5) === centre) { link(eL, eT); link(eB, eR); } else { link(eL, eB); link(eT, eR); }
+            break;
+          }
+        }
+      }
+    }
+    // Walk the chains and draw them smoothed (quadratic through segment midpoints).
+    const path = mod(k, 4) === 0 ? major : minor;
+    const walk = (start) => {
+      const pts = [start]; seen[start] = 1;
+      let cur = start;
+      for (;;) {
+        const n0 = nb[cur * 2], n1 = nb[cur * 2 + 1];
+        const nx = n0 >= 0 && !seen[n0] ? n0 : n1 >= 0 && !seen[n1] ? n1 : -1;
+        if (nx < 0) break;
+        seen[nx] = 1; pts.push(nx); cur = nx;
+      }
+      return pts;
+    };
+    const draw = (pts, closed) => {
+      const n = pts.length;
+      if (n < 2) return;
+      const X = (q) => ex[pts[q]], Y = (q) => ey[pts[q]];
+      if (closed && n > 2) {
+        path.moveTo((X(n - 1) + X(0)) / 2, (Y(n - 1) + Y(0)) / 2);
+        for (let q = 0; q < n; q++) { const r = (q + 1) % n; path.quadraticCurveTo(X(q), Y(q), (X(q) + X(r)) / 2, (Y(q) + Y(r)) / 2); }
+      } else {
+        path.moveTo(X(0), Y(0));
+        for (let q = 1; q < n - 1; q++) path.quadraticCurveTo(X(q), Y(q), (X(q) + X(q + 1)) / 2, (Y(q) + Y(q + 1)) / 2);
+        path.lineTo(X(n - 1), Y(n - 1));
+      }
+    };
+    for (const e of used) if (!seen[e] && nb[e * 2 + 1] < 0) draw(walk(e), false);
+    for (const e of used) if (!seen[e]) draw(walk(e), true);
+  }
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = M.mixColor(P.bg, P.fg, 0.5); ctx.lineWidth = 0.3 * u; ctx.stroke(minor);
+  ctx.strokeStyle = P.fg; ctx.lineWidth = 0.6 * u; ctx.stroke(major);
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

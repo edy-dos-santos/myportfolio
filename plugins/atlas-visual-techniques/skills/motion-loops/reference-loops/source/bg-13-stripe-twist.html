@@ -1,0 +1,125 @@
+<!doctype html>
+<!--
+  13 Stripe Twist
+  Vertical ribbons twisting about their axis; the twist travels down the frame. Two flat tones: the face
+  side of each ribbon and its darker reverse.
+
+  40 Motion Backgrounds for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13 Stripe Twist</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the dark version from the pack).
+const P = {
+  bg: '#161616', // background
+  fg: '#FF5A1F', // main colour
+};
+
+// ---------- Helpers ----------
+
+const TAU = Math.PI * 2;
+const lerp = (a, b, k) => a + (b - a) * k;
+
+// Colour helpers (hex or rgb() strings in, css strings out).
+// Accepts '#rgb', '#rrggbb' or 'rgb(r,g,b)' / 'rgba(r,g,b,a)'.
+const hexToRgb = (h) => {
+  if (h.startsWith('rgb')) return h.slice(h.indexOf('(') + 1, h.indexOf(')')).split(',').slice(0, 3).map((v) => Math.round(parseFloat(v)));
+  h = h.replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+const mixColor = (h1, h2, k) => { const a = hexToRgb(h1), b = hexToRgb(h2); const c = a.map((v, i) => Math.round(lerp(v, b[i], k))); return `rgb(${c[0]},${c[1]},${c[2]})`; };
+
+const M = { mixColor }; // the tile calls these as M.name
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100;
+  const cols = Math.max(4, Math.round((w / h) * 5));
+  const pitch = w / cols, half = pitch * 0.39;
+  const lam = h * 1.3, steps = 110, dy = (h + 4 * u) / steps;
+  const front = new Path2D(), back = new Path2D();
+  for (let c = 0; c < cols; c++) {
+    const x = (c + 0.5) * pitch;
+    const th = (y) => (TAU * y) / lam - (TAU * t) / 6 + c * 0.55;
+    let yPrev = -2 * u, hPrev = half * Math.cos(th(yPrev));
+    for (let s = 1; s <= steps; s++) {
+      const y = -2 * u + s * dy;
+      const hw = half * Math.cos(th(y));
+      if ((hPrev >= 0) === (hw >= 0)) {
+        const p = hw + hPrev >= 0 ? front : back;
+        p.moveTo(x - hPrev, yPrev); p.lineTo(x + hPrev, yPrev); p.lineTo(x + hw, y); p.lineTo(x - hw, y); p.closePath();
+      } else {
+        // The edges cross here: split the slice at the crossing.
+        const k = hPrev / (hPrev - hw), ym = lerp(yPrev, y, k);
+        const p1 = hPrev >= 0 ? front : back, p2 = hw >= 0 ? front : back;
+        p1.moveTo(x - hPrev, yPrev); p1.lineTo(x + hPrev, yPrev); p1.lineTo(x, ym); p1.closePath();
+        p2.moveTo(x, ym); p2.lineTo(x + hw, y); p2.lineTo(x - hw, y); p2.closePath();
+      }
+      yPrev = y; hPrev = hw;
+    }
+  }
+  // The ribbon's thin edge, seen where it turns edge-on, keeps each column one continuous ribbon.
+  ctx.strokeStyle = M.mixColor(P.bg, P.fg, 0.55); ctx.lineWidth = 0.55 * u;
+  ctx.beginPath();
+  for (let c = 0; c < cols; c++) { ctx.moveTo((c + 0.5) * pitch, -2 * u); ctx.lineTo((c + 0.5) * pitch, h + 2 * u); }
+  ctx.stroke();
+  ctx.fillStyle = M.mixColor(P.bg, P.fg, 0.36); ctx.fill(back);
+  ctx.fillStyle = P.fg; ctx.fill(front);
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

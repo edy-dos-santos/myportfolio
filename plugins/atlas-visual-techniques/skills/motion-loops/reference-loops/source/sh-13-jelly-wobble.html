@@ -1,0 +1,160 @@
+<!doctype html>
+<!--
+  13 Jelly Wobble
+  A ball smacks the jelly from one side, then the other; it dents, sways and settles.
+
+  40 Shape Animations for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13 Jelly Wobble</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the dark version from the pack).
+const P = {
+  bg: '#161616',     // background
+  fg: '#FF5A1F',     // main colour
+  fg2: '#F2EFE9',    // second colour
+  accent: '#FF5A1F', // pack accent
+  paper: '#F2EFE9',  // paper white
+  ink: '#0F0F0F',    // ink black
+};
+
+// ---------- Helpers ----------
+
+const TAU = Math.PI * 2;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const mod = (x, m) => ((x % m) + m) % m;
+const smoothstep = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+
+// Colour helpers (hex or rgb() strings in, css strings out).
+// Accepts '#rgb', '#rrggbb' or 'rgb(r,g,b)' / 'rgba(r,g,b,a)'.
+const hexToRgb = (h) => {
+  if (h.startsWith('rgb')) return h.slice(h.indexOf('(') + 1, h.indexOf(')')).split(',').slice(0, 3).map((v) => Math.round(parseFloat(v)));
+  h = h.replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+const rgba = (hex, a = 1) => { const [r, g, b] = hexToRgb(hex); return `rgba(${r},${g},${b},${a})`; };
+
+// Drawing helpers.
+const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TAU); };
+
+const M = { circle }; // the tile calls these as M.name
+
+const PI = Math.PI;
+
+// Damped oscillation starting at 0: the after-shake of an impact.
+const shake = (tau, freq, decay) => (tau <= 0 ? 0 : Math.exp(-tau / decay) * Math.sin(TAU * freq * tau));
+
+const ellipse = (ctx, x, y, rx, ry) => { ctx.beginPath(); ctx.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), 0, 0, TAU); };
+
+// Contact shadow: a darker pool on light and accent tiles, a faint lit pool on dark ones.
+const shadowCol = (P, a) => (P.bg === P.paper || P.bg === P.accent ? rgba(P.ink, a) : rgba(P.paper, a * 0.75));
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100, cx = w / 2, base = 78 * u, W = 36 * u, H = 32 * u, cr = 7 * u;
+  const hits = [];
+  for (let k = -2; k < 7; k++) hits.push([k * 2 + 1.0, mod(k, 2) ? -1 : 1]); // every 2 s, alternating sides (+1 = pushed right)
+  let shear = 0, bend = 0, vert = 0, dent = 0, dentSide = 1, slide = 0;
+  for (const [th, dir] of hits) {
+    const tau = t - th;
+    if (tau <= 0 || tau > 4) continue;
+    shear += dir * 0.3 * shake(tau, 1.5, 0.75);
+    bend += dir * 0.09 * shake(tau, 3.1, 0.35);
+    vert += -0.11 * shake(tau, 2.3, 0.5);
+    slide += dir * 2.6 * u * Math.exp(-tau / 0.45) * (1 - Math.exp(-tau / 0.04));
+    const d = Math.exp(-tau / 0.1) * (1 - Math.exp(-tau / 0.015));
+    if (d > dent) { dent = d; dentSide = -dir; }
+  }
+  // rounded-rect outline, then deform every point
+  const pts = [];
+  const edge = (x0, y0, x1, y1, n) => { for (let i = 0; i < n; i++) pts.push([lerp(x0, x1, i / n), lerp(y0, y1, i / n)]); };
+  const arc = (ox, oy, a0) => { for (let i = 0; i < 8; i++) { const a = a0 + (i / 8) * (PI / 2); pts.push([ox + Math.cos(a) * cr, oy + Math.sin(a) * cr]); } };
+  const x0 = -W / 2, x1 = W / 2, y0 = -H, y1 = 0;
+  edge(x0 + cr, y0, x1 - cr, y0, 14); arc(x1 - cr, y0 + cr, -PI / 2);
+  edge(x1, y0 + cr, x1, y1 - cr, 16); arc(x1 - cr, y1 - cr, 0);
+  edge(x1 - cr, y1, x0 + cr, y1, 14); arc(x0 + cr, y1 - cr, PI / 2);
+  edge(x0, y1 - cr, x0, y0 + cr, 16); arc(x0 + cr, y0 + cr, PI);
+  ctx.fillStyle = shadowCol(P, 0.18);
+  ellipse(ctx, cx + slide * 0.4, base + 0.7 * u, W * 0.62, 1.8 * u); ctx.fill();
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => {
+    const Y = -y / H; // 0 bottom .. 1 top
+    let X = x * (1 - vert * (0.3 + 0.7 * Y));
+    X += shear * H * Y * Y + bend * H * Math.sin(PI * Y);
+    const side = Math.sign(x) === dentSide ? smoothstep(0.4, 1, Math.abs(x) / (W / 2)) : 0;
+    X -= dentSide * dent * 6 * u * side * Math.exp(-Math.pow((Y - 0.5) / 0.3, 2));
+    const px = cx + slide * (0.4 + 0.6 * Y) + X, py = base + y * (1 + vert);
+    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+  });
+  ctx.closePath();
+  ctx.fillStyle = P.fg; ctx.fill();
+  // the striker: flies in fast on a shallow arc, rebounds and drops away out of frame
+  const rb = 5 * u, contactY = base - H * 0.5;
+  for (const [th, dir] of hits) {
+    const tau = t - th;
+    if (tau < -0.3 || tau > 0.7) continue;
+    const side = -dir, xc = cx + side * (W / 2 + rb);
+    let x, y;
+    if (tau < 0) { const k = -tau / 0.3; x = xc + side * k * (w * 0.5); y = contactY - 10 * u * k + 12 * u * k * k; }
+    else { const k = tau / 0.7; x = xc + side * k * (w * 0.3); y = contactY - 12 * u * k + 70 * u * k * k; }
+    ctx.fillStyle = P.fg2; M.circle(ctx, x, y, rb); ctx.fill();
+  }
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

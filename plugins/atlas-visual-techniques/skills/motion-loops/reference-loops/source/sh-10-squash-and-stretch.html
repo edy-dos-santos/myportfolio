@@ -1,0 +1,146 @@
+<!doctype html>
+<!--
+  10 Squash & Stretch
+  Hop, hop, then a big jump with a front flip. Every take-off and landing is acted.
+
+  40 Shape Animations for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10 Squash &amp; Stretch</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the accent version from the pack).
+const P = {
+  bg: '#FF5A1F',     // background
+  fg: '#0F0F0F',     // main colour
+  accent: '#FF5A1F', // pack accent
+  paper: '#F2EFE9',  // paper white
+  ink: '#0F0F0F',    // ink black
+};
+
+// ---------- Helpers ----------
+
+const LOOP = 12;
+const TAU = Math.PI * 2;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const fract = (x) => x - Math.floor(x);
+const smoothstep = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+
+// Phase 0..1 of a cycle of `period` seconds (period must divide LOOP: 1, 1.5, 2, 3, 4, 6, 12).
+const phase = (t, period = LOOP, offset = 0) => fract((t + offset) / period);
+
+// Progress 0..1 of a window [a, b] inside a 0..1 phase.
+const win = (p, a, b) => clamp((p - a) / (b - a));
+
+const ease = {
+  inQuad: (k) => k * k,
+  inOutCubic: (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2),
+};
+
+// Colour helpers (hex or rgb() strings in, css strings out).
+// Accepts '#rgb', '#rrggbb' or 'rgb(r,g,b)' / 'rgba(r,g,b,a)'.
+const hexToRgb = (h) => {
+  if (h.startsWith('rgb')) return h.slice(h.indexOf('(') + 1, h.indexOf(')')).split(',').slice(0, 3).map((v) => Math.round(parseFloat(v)));
+  h = h.replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+const rgba = (hex, a = 1) => { const [r, g, b] = hexToRgb(hex); return `rgba(${r},${g},${b},${a})`; };
+const roundRect = (ctx, x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2))); };
+
+const M = { roundRect }; // the tile calls these as M.name
+
+const ellipse = (ctx, x, y, rx, ry) => { ctx.beginPath(); ctx.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), 0, 0, TAU); };
+
+// Contact shadow: a darker pool on light and accent tiles, a faint lit pool on dark ones.
+const shadowCol = (P, a) => (P.bg === P.paper || P.bg === P.accent ? rgba(P.ink, a) : rgba(P.paper, a * 0.75));
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100, cx = w / 2, ground = 80 * u, B = 30 * u;
+  const s = phase(t, 6) * 6;
+  // [start, wind-up start, launch, squash depth, flight time, height, flip, landing strength, segment end]
+  const J = s < 1.5 ? [0, 0.1, 0.38, 0.2, 0.46, 12, 0, 0.55, 1.5]
+    : s < 3 ? [1.5, 1.6, 1.88, 0.22, 0.48, 13, 0, 0.6, 3]
+    : [3, 3.25, 3.85, 0.36, 0.86, 44, 1, 1, 6];
+  const [, tA, tL, depth, Tf, H, flip, land, end] = J;
+  const tO = tL + 0.07, tLand = tO + Tf;
+  let y = 0, sy = 1, rot = 0;
+  if (s < tL) sy = 1 - depth * ease.inOutCubic(win(s, tA, tL));
+  else if (s < tO) sy = lerp(1 - depth, 1.3, ease.inQuad(win(s, tL, tO)));
+  else if (s < tLand) {
+    const x = (s - tO) / Tf;
+    y = 4 * H * x * (1 - x);
+    sy = 1 + 0.3 * Math.abs(1 - 2 * x) * smoothstep(0, 3, y);
+    if (flip) rot = TAU * ease.inOutCubic(win(x, 0.1, 0.9));
+  } else {
+    const l = s - tLand;
+    sy = 1 - 0.95 * land * Math.exp(-l / 0.13) * Math.sin(TAU * 2.2 * l) * (1 - smoothstep((end - tLand) * 0.6, end - tLand, l));
+  }
+  const sx = 1 + (1 - sy) * 0.8;
+  const hn = clamp(y / 45);
+  ctx.fillStyle = shadowCol(P, 0.2 * (1 - 0.7 * hn));
+  ellipse(ctx, cx, ground + 0.7 * u, B * 0.62 * sx * (1 - 0.4 * hn), 2 * u * (1 - 0.3 * hn)); ctx.fill();
+  const bh = B * sy, bw = B * sx;
+  ctx.save();
+  ctx.translate(cx, ground - y * u - bh / 2); ctx.rotate(rot);
+  ctx.fillStyle = P.fg;
+  M.roundRect(ctx, -bw / 2, -bh / 2, bw, bh, 6 * u); ctx.fill();
+  ctx.restore();
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

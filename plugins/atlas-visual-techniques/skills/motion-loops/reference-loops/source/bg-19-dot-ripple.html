@@ -1,0 +1,139 @@
+<!doctype html>
+<!--
+  19 Dot Ripple
+  Drops land on a still dot grid and send damped ripples through it.
+
+  40 Motion Backgrounds for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>19 Dot Ripple</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the light version from the pack).
+const P = {
+  bg: '#F2EFE9',  // background
+  fg: '#0F0F0F',  // main colour
+  fg2: '#FF6FA8', // second colour
+};
+
+// ---------- Helpers ----------
+
+const TAU = Math.PI * 2;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const fract = (x) => x - Math.floor(x);
+const mod = (x, m) => ((x % m) + m) % m;
+const smoothstep = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+
+const ease = {
+  inCubic: (k) => k * k * k,
+  inOutCubic: (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2),
+};
+
+// Deterministic hash randoms. Never use Math.random in a tile.
+const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123; return s - Math.floor(s); };
+
+const rand = (i, salt = 0) => hash(i * 12.9898 + salt * 78.233 + 0.5);
+
+// Drawing helpers.
+const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TAU); };
+
+const M = { circle }; // the tile calls these as M.name
+
+const dot = (path, x, y, r) => { path.moveTo(x + r, y); path.arc(x, y, r, 0, TAU); };
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100;
+  const p = 6 * u, r0 = 0.95 * u;
+  const drops = [];
+  for (let i = 0; i < 8; i++) {
+    drops.push({ s: i * 1.5 + rand(i, 9) * 0.3, x: lerp(0.1, 0.9, fract(0.15 + i * 0.382 + rand(i, 7) * 0.12)) * w, y: lerp(0.2, 0.8, rand(i, 8)) * h });
+  }
+  const c = 20 * u, lamW = 17 * u, bw = 10 * u;
+  const live = drops.map((d) => ({ ...d, age: mod(t - d.s, 12) })).filter((d) => d.age < 7);
+  const path = new Path2D();
+  const cols = Math.ceil(w / p) + 1, rows = Math.ceil(h / p) + 1;
+  const ox = (w - (cols - 1) * p) / 2, oy = (h - (rows - 1) * p) / 2;
+  for (let j = -1; j <= rows; j++) {
+    for (let i = -1; i <= cols; i++) {
+      const x = ox + i * p, y = oy + j * p;
+      let dx = 0, dy = 0, grow = 0;
+      for (const d of live) {
+        const vx = x - d.x, vy = y - d.y, dist = Math.hypot(vx, vy) + 1e-6;
+        const xr = dist - c * d.age;
+        if (xr > bw * 2.5 || xr < -bw * 3) continue;
+        const env = Math.exp(-(xr * xr) / (bw * bw)) * Math.exp(-d.age / 2.2) * smoothstep(0, 0.3, d.age) * smoothstep(0, 1.6 * p, dist) / (1 + dist / (60 * u));
+        const ph = (TAU * xr) / lamW;
+        dx += (vx / dist) * Math.sin(ph) * env * 5 * u; dy += (vy / dist) * Math.sin(ph) * env * 5 * u;
+        grow += Math.cos(ph) * env;
+      }
+      const r = r0 * (1 + 2.1 * grow);
+      if (r > 0.2 * u) dot(path, x + dx, y + dy, r);
+    }
+  }
+  ctx.fillStyle = P.fg; ctx.fill(path);
+  // The drop itself: an accent dot that falls onto the surface just before each ripple.
+  for (const d of drops) {
+    const k = mod(t - (d.s - 0.45), 12);
+    if (k > 1.05) continue;
+    const r = k < 0.45 ? lerp(4.8, 1.8, ease.inCubic(k / 0.45)) : lerp(1.8, 0, ease.inOutCubic((k - 0.45) / 0.6));
+    ctx.fillStyle = P.fg2; M.circle(ctx, d.x, d.y, r * u); ctx.fill();
+  }
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

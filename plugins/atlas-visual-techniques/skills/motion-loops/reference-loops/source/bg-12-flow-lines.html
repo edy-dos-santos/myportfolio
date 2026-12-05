@@ -1,0 +1,116 @@
+<!doctype html>
+<!--
+  12 Flow Lines
+  One silk ribbon of fine parallel lines flowing across the frame, pinching and opening.
+
+  40 Motion Backgrounds for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12 Flow Lines</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the dark version from the pack).
+const P = {
+  bg: '#161616', // background
+  fg: '#FF5A1F', // main colour
+};
+
+// ---------- Helpers ----------
+
+const TAU = Math.PI * 2;
+const lerp = (a, b, k) => a + (b - a) * k;
+
+// Colour helpers (hex or rgb() strings in, css strings out).
+// Accepts '#rgb', '#rrggbb' or 'rgb(r,g,b)' / 'rgba(r,g,b,a)'.
+const hexToRgb = (h) => {
+  if (h.startsWith('rgb')) return h.slice(h.indexOf('(') + 1, h.indexOf(')')).split(',').slice(0, 3).map((v) => Math.round(parseFloat(v)));
+  h = h.replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+const rgba = (hex, a = 1) => { const [r, g, b] = hexToRgb(hex); return `rgba(${r},${g},${b},${a})`; };
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100;
+  const m = 8; // lines either side of the centre
+  const step = Math.max(2, w / 160);
+  const T1 = (TAU * t) / 12, T2 = (TAU * t) / 6;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.lineWidth = 0.5 * u;
+  const xs = [];
+  for (let x = -step * 2; x <= w + step * 2; x += step) xs.push(x);
+  // Centreline and half-width along x (shared by every line of the ribbon).
+  const C = [], HW = [];
+  for (const x of xs) {
+    const a = x / w;
+    C.push(h * (0.5 + 0.2 * Math.sin(TAU * a * 0.9 + T1 + 0.6) + 0.07 * Math.sin(TAU * a * 1.9 - T2 + 1.1)));
+    HW.push(h * (0.23 + 0.13 * Math.sin(TAU * a * 1.15 - T1 + 2.0)));
+  }
+  for (let j = -m; j <= m; j++) {
+    const s = j / m;
+    const sheen = 0.5 + 0.5 * Math.cos(Math.PI * s * 0.9 + 1.2 * Math.sin(T1));
+    ctx.strokeStyle = rgba(P.fg, lerp(0.55, 1, sheen * sheen));
+    ctx.beginPath();
+    for (let q = 0; q < xs.length; q++) {
+      const y = C[q] + s * HW[q] * (1 - 0.1 * s * s);
+      q ? ctx.lineTo(xs[q], y) : ctx.moveTo(xs[q], y);
+    }
+    ctx.stroke();
+  }
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

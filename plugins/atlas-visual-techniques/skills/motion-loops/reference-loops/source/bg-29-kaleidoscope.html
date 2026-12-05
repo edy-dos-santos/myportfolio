@@ -1,0 +1,138 @@
+<!doctype html>
+<!--
+  29 Kaleidoscope
+  A true three-mirror kaleidoscope. One disc wanders through the mirror triangle; the reflections tile
+  the frame with six-fold rosettes.
+
+  40 Motion Backgrounds for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>29 Kaleidoscope</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the dark version from the pack).
+const P = {
+  bg: '#161616',  // background
+  fg: '#A99BFF',  // main colour
+  fg2: '#F2EFE9', // second colour
+};
+
+// ---------- Helpers ----------
+
+const TAU = Math.PI * 2;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const mod = (x, m) => ((x % m) + m) % m;
+
+// Progress 0..1 of a window [a, b] inside a 0..1 phase.
+const win = (p, a, b) => clamp((p - a) / (b - a));
+
+const ease = {
+  inOutCubic: (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2),
+};
+
+// Drawing helpers.
+const circle = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TAU); };
+
+const M = { circle }; // the tile calls these as M.name
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100, s = 34 * u, h3 = (s * Math.sqrt(3)) / 2;
+  const F = [[0, 0], [s, 0], [s / 2, h3]];
+  const G = [s / 2, h3 / 3];
+  // Path of the disc through the triangle: V0 > centre > V1 > centre > V2 > centre (2 s per leg).
+  const route = [F[0], G, F[1], G, F[2], G];
+  const at = (tt) => {
+    const leg = Math.floor(mod(tt, 12) / 2), k = ease.inOutCubic(win(mod(tt, 2) / 2, 0.05, 0.75));
+    const A = route[leg], B = route[(leg + 1) % 6];
+    return [lerp(A[0], B[0], k), lerp(A[1], B[1], k)];
+  };
+  const pa = at(t), pb = at(t + 7); // the small disc runs half a leg out of step, so one disc is always travelling
+  const content = () => {
+    ctx.fillStyle = P.fg; M.circle(ctx, pa[0], pa[1], s * 0.34); ctx.fill();
+    ctx.fillStyle = P.fg2; M.circle(ctx, pb[0], pb[1], s * 0.12); ctx.fill();
+  };
+  // Triangular lattice; vertex label = (i - j) mod 3 decides how the fundamental triangle maps in.
+  const cx = w / 2, cy = h / 2;
+  const V = (i, j) => [cx + i * s + j * s / 2, cy + j * h3];
+  const jr = Math.ceil(h / 2 / h3) + 1, ir = Math.ceil(w / 2 / s) + jr + 2;
+  const ins = 1 + (0.6 * Math.sqrt(12)) / s; // ~0.6 px of overlap between neighbouring mirrors
+  for (let j = -jr; j <= jr; j++) {
+    for (let i = -ir; i <= ir; i++) {
+      for (const tri of [[[i, j], [i + 1, j], [i, j + 1]], [[i + 1, j], [i + 1, j + 1], [i, j + 1]]]) {
+        const pts = tri.map(([a, b]) => V(a, b));
+        const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+        if (Math.max(...xs) < 0 || Math.min(...xs) > w || Math.max(...ys) < 0 || Math.min(...ys) > h) continue;
+        const by = [];
+        tri.forEach(([a, b], n) => { by[mod(a - b, 3)] = pts[n]; });
+        const [P0, P1, P2] = by;
+        const ax = (P1[0] - P0[0]) / s, ay = (P1[1] - P0[1]) / s;
+        const bx = (P2[0] - P0[0] - (s / 2) * ax) / h3, byy = (P2[1] - P0[1] - (s / 2) * ay) / h3;
+        ctx.save();
+        ctx.transform(ax, ay, bx, byy, P0[0], P0[1]);
+        ctx.beginPath();
+        F.forEach(([x, y], n) => { const X = G[0] + (x - G[0]) * ins, Y = G[1] + (y - G[1]) * ins; n ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
+        ctx.closePath(); ctx.clip();
+        content();
+        ctx.restore();
+      }
+    }
+  }
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

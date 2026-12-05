@@ -1,0 +1,135 @@
+<!doctype html>
+<!--
+  02 Grid Tunnel
+  Rectangular frames rushing past, walls ruled with depth lines.
+
+  40 Motion Backgrounds for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 Grid Tunnel</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the accent version from the pack).
+const P = {
+  bg: '#5CC8FF', // background
+  fg: '#0F0F0F', // main colour
+};
+
+// ---------- Helpers ----------
+
+const LOOP = 12;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const fract = (x) => x - Math.floor(x);
+const smoothstep = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+
+// Phase 0..1 of a cycle of `period` seconds (period must divide LOOP: 1, 1.5, 2, 3, 4, 6, 12).
+const phase = (t, period = LOOP, offset = 0) => fract((t + offset) / period);
+
+// Colour helpers (hex or rgb() strings in, css strings out).
+// Accepts '#rgb', '#rrggbb' or 'rgb(r,g,b)' / 'rgba(r,g,b,a)'.
+const hexToRgb = (h) => {
+  if (h.startsWith('rgb')) return h.slice(h.indexOf('(') + 1, h.indexOf(')')).split(',').slice(0, 3).map((v) => Math.round(parseFloat(v)));
+  h = h.replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+const rgba = (hex, a = 1) => { const [r, g, b] = hexToRgb(hex); return `rgba(${r},${g},${b},${a})`; };
+
+// 3D helpers. Camera at origin looking down +z, y up. Returns [screenX, screenY, scale].
+const proj = (x, y, z, f, cx, cy) => [cx + (f * x) / z, cy - (f * y) / z, f / z];
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100;
+  const sway = 0; // keep the vanishing point centred: steadier, more usable as a background
+  const cx = w / 2 + sway, cy = h / 2, f = h * 0.5;
+  const RX = (w / h) * 1.0, RY = 1.0; // tunnel cross-section matches the frame
+  const p = phase(t, 2);
+  const zNear = 0.5, zFar = 22;
+  // Frames.
+  for (let k = 0; k < 40; k++) {
+    const z = (k + 1 - p) * 0.75;
+    if (z < zNear * 0.6 || z > zFar) continue;
+    const sx = (f * RX) / z, sy = (f * RY) / z;
+    const a = (1 - smoothstep(5, zFar, z)) * clamp((z - zNear * 0.6) * 2);
+    ctx.strokeStyle = rgba(P.fg, a);
+    ctx.lineWidth = Math.max(0.06 * u, (0.6 * u) / Math.sqrt(z));
+    ctx.strokeRect(cx - sx, cy - sy, sx * 2, sy * 2);
+  }
+  // Longitudinal wall lines.
+  const lines = [];
+  const nx = 8, ny = 5;
+  for (let i = 0; i <= nx; i++) { const x = lerp(-RX, RX, i / nx); lines.push([x, RY], [x, -RY]); }
+  for (let j = 1; j < ny; j++) { const y = lerp(-RY, RY, j / ny); lines.push([RX, y], [-RX, y]); }
+  for (const [x, y] of lines) {
+    let zPrev = zNear * 0.6;
+    for (let s = 1; s <= 20; s++) {
+      const z = zPrev * Math.pow(zFar / (zNear * 0.6), 1 / 20);
+      const [x0, y0] = proj(x, y, zPrev, f, cx, cy), [x1, y1] = proj(x, y, z, f, cx, cy);
+      ctx.strokeStyle = rgba(P.fg, 1 - smoothstep(5, zFar, (z + zPrev) / 2));
+      ctx.lineWidth = Math.max(0.06 * u, (0.6 * u) / Math.sqrt(zPrev));
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      zPrev = z;
+    }
+  }
+  // Soft core at the vanishing point.
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 16 * u);
+  g.addColorStop(0, rgba(P.bg, 1)); g.addColorStop(1, rgba(P.bg, 0));
+  ctx.fillStyle = g; ctx.fillRect(cx - 16 * u, cy - 16 * u, 32 * u, 32 * u);
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

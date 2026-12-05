@@ -1,0 +1,116 @@
+<!doctype html>
+<!--
+  15 Scan Bars
+  A stack of thick bars cut by a scan line that sweeps back and forth; the bars recolour on either side
+  of the cut, and the cut opens as it speeds up.
+
+  40 Motion Backgrounds for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15 Scan Bars</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the light version from the pack).
+const P = {
+  bg: '#F2EFE9',  // background
+  fg: '#0F0F0F',  // main colour
+  fg2: '#FF5A1F', // second colour
+};
+
+// ---------- Helpers ----------
+
+const LOOP = 12;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const fract = (x) => x - Math.floor(x);
+
+// Phase 0..1 of a cycle of `period` seconds (period must divide LOOP: 1, 1.5, 2, 3, 4, 6, 12).
+const phase = (t, period = LOOP, offset = 0) => fract((t + offset) / period);
+
+// Progress 0..1 of a window [a, b] inside a 0..1 phase.
+const win = (p, a, b) => clamp((p - a) / (b - a));
+
+const ease = {
+  inOutQuad: (k) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2),
+};
+
+const roundRect = (ctx, x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2))); };
+
+const M = { roundRect }; // the tile calls these as M.name
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100;
+  const n = 8, pitch = h / n, th = pitch * 0.58, r = th / 2;
+  const pass = 3; // one sweep; there and back is 6 s
+  for (let i = 0; i < n; i++) {
+    const y = (i + 0.5) * pitch;
+    const lag = 0.5 * (Math.abs(i - (n - 1) / 2) / ((n - 1) / 2)) + 0.05 * (i / (n - 1)); // a chevron front
+    const p = phase(t - lag * pass, pass * 2);
+    const fwd = p < 0.5, k = fwd ? p * 2 : p * 2 - 1;
+    const kk = win(k, 0, 0.6);
+    const e = ease.inOutQuad(kk);
+    const gap = lerp(1.4, 7.5, Math.sin(Math.PI * kk)) * u;
+    const gL = -gap / 2 - r, gR = w + gap / 2 + r;
+    const g = fwd ? lerp(gL, gR, e) : lerp(gR, gL, e);
+    const aEnd = g - gap / 2, bStart = g + gap / 2;
+    if (aEnd > -r) { ctx.fillStyle = P.fg2; M.roundRect(ctx, -2 * r, y - r, aEnd + 2 * r, th, r); ctx.fill(); }
+    if (bStart < w + r) { ctx.fillStyle = P.fg; M.roundRect(ctx, bStart, y - r, w + 2 * r - bStart, th, r); ctx.fill(); }
+  }
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

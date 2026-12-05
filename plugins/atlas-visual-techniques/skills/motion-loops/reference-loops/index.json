@@ -1,0 +1,1367 @@
+{
+  "source": "https://www.scenario.com/explorations/motion-loops/",
+  "collected": "2026-12-05",
+  "count": 80,
+  "loops": [
+    {
+      "id": "bg.perspective-floor",
+      "name": "Perspective Floor",
+      "kind": "background",
+      "file": "source/bg-01-perspective-floor.html",
+      "description": "An endless grid floor and ceiling streaming toward the camera.",
+      "position": {
+        "pageOrder": 1,
+        "pack": "Backgrounds",
+        "number": 1,
+        "page": "Depth",
+        "pageIndex": 1,
+        "indexInPage": 1
+      },
+      "tone": "dark",
+      "accent": "#5CC8FF"
+    },
+    {
+      "id": "bg.grid-tunnel",
+      "name": "Grid Tunnel",
+      "kind": "background",
+      "file": "source/bg-02-grid-tunnel.html",
+      "description": "Rectangular frames rushing past, walls ruled with depth lines.",
+      "position": {
+        "pageOrder": 2,
+        "pack": "Backgrounds",
+        "number": 2,
+        "page": "Depth",
+        "pageIndex": 1,
+        "indexInPage": 2
+      },
+      "tone": "accent",
+      "accent": "#5CC8FF"
+    },
+    {
+      "id": "bg.wave-mesh",
+      "name": "Wave Ridges",
+      "kind": "background",
+      "file": "source/bg-03-wave-ridges.html",
+      "description": "Hidden-line ridgelines (the \"Unknown Pleasures\" plot), swells rolling forward.",
+      "position": {
+        "pageOrder": 3,
+        "pack": "Backgrounds",
+        "number": 3,
+        "page": "Depth",
+        "pageIndex": 1,
+        "indexInPage": 3
+      },
+      "tone": "light",
+      "accent": "#5CC8FF"
+    },
+    {
+      "id": "bg.dot-tunnel",
+      "name": "Dot Tunnel",
+      "kind": "background",
+      "file": "source/bg-04-dot-tunnel.html",
+      "description": "Rings of dots spiralling toward the camera.",
+      "position": {
+        "pageOrder": 4,
+        "pack": "Backgrounds",
+        "number": 4,
+        "page": "Depth",
+        "pageIndex": 1,
+        "indexInPage": 4
+      },
+      "tone": "dark",
+      "accent": "#5CC8FF"
+    },
+    {
+      "id": "bg.infinite-zoom",
+      "name": "Infinite Zoom",
+      "kind": "background",
+      "file": "source/bg-05-infinite-zoom.html",
+      "description": "Nested rotating squares, an endless dive.",
+      "position": {
+        "pageOrder": 5,
+        "pack": "Backgrounds",
+        "number": 5,
+        "page": "Depth",
+        "pageIndex": 1,
+        "indexInPage": 5
+      },
+      "tone": "dark",
+      "accent": "#5CC8FF"
+    },
+    {
+      "id": "bg.warp-stars",
+      "name": "Warp Stars",
+      "kind": "background",
+      "file": "source/bg-06-warp-stars.html",
+      "description": "Hyperspace streaks from a single vanishing point.",
+      "position": {
+        "pageOrder": 6,
+        "pack": "Backgrounds",
+        "number": 6,
+        "page": "Depth",
+        "pageIndex": 1,
+        "indexInPage": 6
+      },
+      "tone": "accent",
+      "accent": "#5CC8FF"
+    },
+    {
+      "id": "bg.iso-cubes",
+      "name": "Isometric Cubes",
+      "kind": "background",
+      "file": "source/bg-07-isometric-cubes.html",
+      "description": "The tumbling-blocks tiling, cubes lifting in a diagonal wave.",
+      "position": {
+        "pageOrder": 7,
+        "pack": "Backgrounds",
+        "number": 7,
+        "page": "Depth",
+        "pageIndex": 1,
+        "indexInPage": 7
+      },
+      "tone": "light",
+      "accent": "#5CC8FF"
+    },
+    {
+      "id": "bg.tilted-rings",
+      "name": "Gyro Rings",
+      "kind": "background",
+      "file": "source/bg-08-gyro-rings.html",
+      "description": "An armillary sphere of rings turning on different axes.",
+      "position": {
+        "pageOrder": 8,
+        "pack": "Backgrounds",
+        "number": 8,
+        "page": "Depth",
+        "pageIndex": 1,
+        "indexInPage": 8
+      },
+      "tone": "dark",
+      "accent": "#5CC8FF"
+    },
+    {
+      "id": "bg.speed-lines",
+      "name": "Speed Lines",
+      "kind": "background",
+      "file": "source/bg-09-speed-lines.html",
+      "description": "Tapered streaks racing past in three depths; the whole field surges twice a loop.",
+      "position": {
+        "pageOrder": 9,
+        "pack": "Backgrounds",
+        "number": 9,
+        "page": "Lines",
+        "pageIndex": 2,
+        "indexInPage": 1
+      },
+      "tone": "dark",
+      "accent": "#FF5A1F"
+    },
+    {
+      "id": "bg.sine-stack",
+      "name": "Sine Stack",
+      "kind": "background",
+      "file": "source/bg-10-sine-stack.html",
+      "description": "Stacked sine lines, each a little out of phase, so the stack folds and rolls like cloth.",
+      "position": {
+        "pageOrder": 10,
+        "pack": "Backgrounds",
+        "number": 10,
+        "page": "Lines",
+        "pageIndex": 2,
+        "indexInPage": 2
+      },
+      "tone": "accent",
+      "accent": "#FF5A1F"
+    },
+    {
+      "id": "bg.line-burst",
+      "name": "Line Burst",
+      "kind": "background",
+      "file": "source/bg-11-line-burst.html",
+      "description": "A sunburst of long and short rays; breaks ripple outward through it in eased waves.",
+      "position": {
+        "pageOrder": 11,
+        "pack": "Backgrounds",
+        "number": 11,
+        "page": "Lines",
+        "pageIndex": 2,
+        "indexInPage": 3
+      },
+      "tone": "light",
+      "accent": "#FF5A1F"
+    },
+    {
+      "id": "bg.flow-lines",
+      "name": "Flow Lines",
+      "kind": "background",
+      "file": "source/bg-12-flow-lines.html",
+      "description": "One silk ribbon of fine parallel lines flowing across the frame, pinching and opening.",
+      "position": {
+        "pageOrder": 12,
+        "pack": "Backgrounds",
+        "number": 12,
+        "page": "Lines",
+        "pageIndex": 2,
+        "indexInPage": 4
+      },
+      "tone": "dark",
+      "accent": "#FF5A1F"
+    },
+    {
+      "id": "bg.stripe-twist",
+      "name": "Stripe Twist",
+      "kind": "background",
+      "file": "source/bg-13-stripe-twist.html",
+      "description": "Vertical ribbons twisting about their axis; the twist travels down the frame. Two flat tones: the face side of each ribbon and its darker reverse.",
+      "position": {
+        "pageOrder": 13,
+        "pack": "Backgrounds",
+        "number": 13,
+        "page": "Lines",
+        "pageIndex": 2,
+        "indexInPage": 5
+      },
+      "tone": "dark",
+      "accent": "#FF5A1F"
+    },
+    {
+      "id": "bg.moire",
+      "name": "Moiré",
+      "kind": "background",
+      "file": "source/bg-14-moire.html",
+      "description": "Two families of concentric rings drifting against each other.",
+      "position": {
+        "pageOrder": 14,
+        "pack": "Backgrounds",
+        "number": 14,
+        "page": "Lines",
+        "pageIndex": 2,
+        "indexInPage": 6
+      },
+      "tone": "accent",
+      "accent": "#FF5A1F"
+    },
+    {
+      "id": "bg.scan-bars",
+      "name": "Scan Bars",
+      "kind": "background",
+      "file": "source/bg-15-scan-bars.html",
+      "description": "A stack of thick bars cut by a scan line that sweeps back and forth; the bars recolour on either side of the cut, and the cut opens as it speeds up.",
+      "position": {
+        "pageOrder": 15,
+        "pack": "Backgrounds",
+        "number": 15,
+        "page": "Lines",
+        "pageIndex": 2,
+        "indexInPage": 7
+      },
+      "tone": "light",
+      "accent": "#FF5A1F"
+    },
+    {
+      "id": "bg.contours",
+      "name": "Contours",
+      "kind": "background",
+      "file": "source/bg-16-contours.html",
+      "description": "Topographic lines of a slowly morphing terrain; contours rise out of the peaks.",
+      "position": {
+        "pageOrder": 16,
+        "pack": "Backgrounds",
+        "number": 16,
+        "page": "Lines",
+        "pageIndex": 2,
+        "indexInPage": 8
+      },
+      "tone": "dark",
+      "accent": "#FF5A1F"
+    },
+    {
+      "id": "bg.halftone-wave",
+      "name": "Halftone Wave",
+      "kind": "background",
+      "file": "source/bg-17-halftone-wave.html",
+      "description": "A 45-degree halftone screen; a travelling wave of tone swells the dots until they merge.",
+      "position": {
+        "pageOrder": 17,
+        "pack": "Backgrounds",
+        "number": 17,
+        "page": "Dots",
+        "pageIndex": 3,
+        "indexInPage": 1
+      },
+      "tone": "dark",
+      "accent": "#FF6FA8"
+    },
+    {
+      "id": "bg.halftone-bloom",
+      "name": "Halftone Bloom",
+      "kind": "background",
+      "file": "source/bg-18-halftone-bloom.html",
+      "description": "A halftone glow at the centre that flares and sends rings of light outward.",
+      "position": {
+        "pageOrder": 18,
+        "pack": "Backgrounds",
+        "number": 18,
+        "page": "Dots",
+        "pageIndex": 3,
+        "indexInPage": 2
+      },
+      "tone": "accent",
+      "accent": "#FF6FA8"
+    },
+    {
+      "id": "bg.dot-ripple",
+      "name": "Dot Ripple",
+      "kind": "background",
+      "file": "source/bg-19-dot-ripple.html",
+      "description": "Drops land on a still dot grid and send damped ripples through it.",
+      "position": {
+        "pageOrder": 19,
+        "pack": "Backgrounds",
+        "number": 19,
+        "page": "Dots",
+        "pageIndex": 3,
+        "indexInPage": 3
+      },
+      "tone": "light",
+      "accent": "#FF6FA8"
+    },
+    {
+      "id": "bg.phyllotaxis",
+      "name": "Phyllotaxis",
+      "kind": "background",
+      "file": "source/bg-20-phyllotaxis.html",
+      "description": "A sunflower spiral turning slowly; it breathes, and its divergence angle drifts so the arms swirl.",
+      "position": {
+        "pageOrder": 20,
+        "pack": "Backgrounds",
+        "number": 20,
+        "page": "Dots",
+        "pageIndex": 3,
+        "indexInPage": 4
+      },
+      "tone": "dark",
+      "accent": "#FF6FA8"
+    },
+    {
+      "id": "bg.polka-drift",
+      "name": "Polka Drift",
+      "kind": "background",
+      "file": "source/bg-21-polka-drift.html",
+      "description": "Two staggered polka layers drifting on the diagonal at different depths.",
+      "position": {
+        "pageOrder": 21,
+        "pack": "Backgrounds",
+        "number": 21,
+        "page": "Dots",
+        "pageIndex": 3,
+        "indexInPage": 5
+      },
+      "tone": "dark",
+      "accent": "#FF6FA8"
+    },
+    {
+      "id": "bg.dot-sweep",
+      "name": "Dot Sweep",
+      "kind": "background",
+      "file": "source/bg-22-dot-sweep.html",
+      "description": "A radar arm sweeps a dot grid; dots flare white at the arm, then cool to ink and shrink.",
+      "position": {
+        "pageOrder": 22,
+        "pack": "Backgrounds",
+        "number": 22,
+        "page": "Dots",
+        "pageIndex": 3,
+        "indexInPage": 6
+      },
+      "tone": "accent",
+      "accent": "#FF6FA8"
+    },
+    {
+      "id": "bg.pixel-rain",
+      "name": "Pixel Rain",
+      "kind": "background",
+      "file": "source/bg-23-pixel-rain.html",
+      "description": "Columns of square pixels falling at different speeds, each trail shrinking away.",
+      "position": {
+        "pageOrder": 23,
+        "pack": "Backgrounds",
+        "number": 23,
+        "page": "Dots",
+        "pageIndex": 3,
+        "indexInPage": 7
+      },
+      "tone": "light",
+      "accent": "#FF6FA8"
+    },
+    {
+      "id": "bg.orbit-dots",
+      "name": "Orbit Dots",
+      "kind": "background",
+      "file": "source/bg-24-orbit-dots.html",
+      "description": "Concentric rings of dots; each turn ripples outward ring by ring, bending twelve bright spokes into a spiral and straightening them again.",
+      "position": {
+        "pageOrder": 24,
+        "pack": "Backgrounds",
+        "number": 24,
+        "page": "Dots",
+        "pageIndex": 3,
+        "indexInPage": 8
+      },
+      "tone": "dark",
+      "accent": "#FF6FA8"
+    },
+    {
+      "id": "bg.bauhaus-grid",
+      "name": "Bauhaus Grid",
+      "kind": "background",
+      "file": "source/bg-25-bauhaus-grid.html",
+      "description": "Cells of quarter discs, half discs, leaves and triangles turning in a diagonal wave.",
+      "position": {
+        "pageOrder": 25,
+        "pack": "Backgrounds",
+        "number": 25,
+        "page": "Shapes",
+        "pageIndex": 4,
+        "indexInPage": 1
+      },
+      "tone": "dark",
+      "accent": "#A99BFF"
+    },
+    {
+      "id": "bg.truchet-flow",
+      "name": "Truchet Flow",
+      "kind": "background",
+      "file": "source/bg-26-truchet-flow.html",
+      "description": "Smith tiles flipping in waves, so the connected paths keep re-routing.",
+      "position": {
+        "pageOrder": 26,
+        "pack": "Backgrounds",
+        "number": 26,
+        "page": "Shapes",
+        "pageIndex": 4,
+        "indexInPage": 2
+      },
+      "tone": "accent",
+      "accent": "#A99BFF"
+    },
+    {
+      "id": "bg.circle-pop",
+      "name": "Circle Pop",
+      "kind": "background",
+      "file": "source/bg-27-circle-pop.html",
+      "description": "A grid of discs popping out and springing back, a wave travelling across.",
+      "position": {
+        "pageOrder": 27,
+        "pack": "Backgrounds",
+        "number": 27,
+        "page": "Shapes",
+        "pageIndex": 4,
+        "indexInPage": 3
+      },
+      "tone": "light",
+      "accent": "#A99BFF"
+    },
+    {
+      "id": "bg.floating-shapes",
+      "name": "Floating Shapes",
+      "kind": "background",
+      "file": "source/bg-28-floating-shapes.html",
+      "description": "A composed field of flat primitives at three depths. A slow orbiting camera gives true parallax (near shapes travel further); each shape bobs and turns on its own.",
+      "position": {
+        "pageOrder": 28,
+        "pack": "Backgrounds",
+        "number": 28,
+        "page": "Shapes",
+        "pageIndex": 4,
+        "indexInPage": 4
+      },
+      "tone": "dark",
+      "accent": "#A99BFF"
+    },
+    {
+      "id": "bg.kaleidoscope",
+      "name": "Kaleidoscope",
+      "kind": "background",
+      "file": "source/bg-29-kaleidoscope.html",
+      "description": "A true three-mirror kaleidoscope. One disc wanders through the mirror triangle; the reflections tile the frame with six-fold rosettes.",
+      "position": {
+        "pageOrder": 29,
+        "pack": "Backgrounds",
+        "number": 29,
+        "page": "Shapes",
+        "pageIndex": 4,
+        "indexInPage": 5
+      },
+      "tone": "dark",
+      "accent": "#A99BFF"
+    },
+    {
+      "id": "bg.shape-tunnel",
+      "name": "Shape Tunnel",
+      "kind": "background",
+      "file": "source/bg-30-shape-tunnel.html",
+      "description": "Nested hexagons in thick strokes, each one smaller and turned a little further, sliding inward forever.",
+      "position": {
+        "pageOrder": 30,
+        "pack": "Backgrounds",
+        "number": 30,
+        "page": "Shapes",
+        "pageIndex": 4,
+        "indexInPage": 6
+      },
+      "tone": "accent",
+      "accent": "#A99BFF"
+    },
+    {
+      "id": "bg.confetti-fall",
+      "name": "Confetti Fall",
+      "kind": "background",
+      "file": "source/bg-31-confetti-fall.html",
+      "description": "Flat paper pieces tumbling down, each flipping in 3D (scaleX by cosine).",
+      "position": {
+        "pageOrder": 31,
+        "pack": "Backgrounds",
+        "number": 31,
+        "page": "Shapes",
+        "pageIndex": 4,
+        "indexInPage": 7
+      },
+      "tone": "light",
+      "accent": "#A99BFF"
+    },
+    {
+      "id": "bg.pinwheels",
+      "name": "Pinwheels",
+      "kind": "background",
+      "file": "source/bg-32-pinwheels.html",
+      "description": "A field of four-blade pinwheels; gusts sweep through and turn each one by quarters.",
+      "position": {
+        "pageOrder": 32,
+        "pack": "Backgrounds",
+        "number": 32,
+        "page": "Shapes",
+        "pageIndex": 4,
+        "indexInPage": 8
+      },
+      "tone": "dark",
+      "accent": "#A99BFF"
+    },
+    {
+      "id": "bg.breathing-circle",
+      "name": "Breathing Circle",
+      "kind": "background",
+      "file": "source/bg-33-breathing-circle.html",
+      "description": "One large disc inhales and exhales; three soft echoes follow a beat behind.",
+      "position": {
+        "pageOrder": 33,
+        "pack": "Backgrounds",
+        "number": 33,
+        "page": "Minimal",
+        "pageIndex": 5,
+        "indexInPage": 1
+      },
+      "tone": "dark",
+      "accent": "#FFB800"
+    },
+    {
+      "id": "bg.split-panels",
+      "name": "Split Panels",
+      "kind": "background",
+      "file": "source/bg-34-split-panels.html",
+      "description": "A Swiss poster of three flat blocks that slide apart one by one and lock back together.",
+      "position": {
+        "pageOrder": 34,
+        "pack": "Backgrounds",
+        "number": 34,
+        "page": "Minimal",
+        "pageIndex": 5,
+        "indexInPage": 2
+      },
+      "tone": "accent",
+      "accent": "#FFB800"
+    },
+    {
+      "id": "bg.arc-rotation",
+      "name": "Arc Rotation",
+      "kind": "background",
+      "file": "source/bg-35-arc-rotation.html",
+      "description": "Concentric thick arcs spin at different whole-turn speeds and lock back into line.",
+      "position": {
+        "pageOrder": 35,
+        "pack": "Backgrounds",
+        "number": 35,
+        "page": "Minimal",
+        "pageIndex": 5,
+        "indexInPage": 3
+      },
+      "tone": "light",
+      "accent": "#FFB800"
+    },
+    {
+      "id": "bg.sliding-stripes",
+      "name": "Sliding Stripes",
+      "kind": "background",
+      "file": "source/bg-36-sliding-stripes.html",
+      "description": "Thick diagonal bands that shift one place at a time, each a beat after the last.",
+      "position": {
+        "pageOrder": 36,
+        "pack": "Backgrounds",
+        "number": 36,
+        "page": "Minimal",
+        "pageIndex": 5,
+        "indexInPage": 4
+      },
+      "tone": "dark",
+      "accent": "#FFB800"
+    },
+    {
+      "id": "bg.nested-squares",
+      "name": "Nested Squares",
+      "kind": "background",
+      "file": "source/bg-37-nested-squares.html",
+      "description": "Squares inscribed in squares (each 1/sqrt2 of the last, so they touch but never cross). A quarter turn ripples from the outside in, one square after another: a spiral cascade.",
+      "position": {
+        "pageOrder": 37,
+        "pack": "Backgrounds",
+        "number": 37,
+        "page": "Minimal",
+        "pageIndex": 5,
+        "indexInPage": 5
+      },
+      "tone": "dark",
+      "accent": "#FFB800"
+    },
+    {
+      "id": "bg.soft-orbs",
+      "name": "Soft Orbs",
+      "kind": "background",
+      "file": "source/bg-38-soft-orbs.html",
+      "description": "Three large colour fields drifting on slow Lissajous paths (the one soft-gradient tile).",
+      "position": {
+        "pageOrder": 38,
+        "pack": "Backgrounds",
+        "number": 38,
+        "page": "Minimal",
+        "pageIndex": 5,
+        "indexInPage": 6
+      },
+      "tone": "accent",
+      "accent": "#FFB800"
+    },
+    {
+      "id": "bg.single-wave",
+      "name": "Single Wave",
+      "kind": "background",
+      "file": "source/bg-39-single-wave.html",
+      "description": "One thick line flowing across the frame; a small float rides it.",
+      "position": {
+        "pageOrder": 39,
+        "pack": "Backgrounds",
+        "number": 39,
+        "page": "Minimal",
+        "pageIndex": 5,
+        "indexInPage": 7
+      },
+      "tone": "light",
+      "accent": "#FFB800"
+    },
+    {
+      "id": "bg.quarter-turns",
+      "name": "Quarter Turns",
+      "kind": "background",
+      "file": "source/bg-40-quarter-turns.html",
+      "description": "Large quarter discs in a two-row grid, turning one after another.",
+      "position": {
+        "pageOrder": 40,
+        "pack": "Backgrounds",
+        "number": 40,
+        "page": "Minimal",
+        "pageIndex": 5,
+        "indexInPage": 8
+      },
+      "tone": "dark",
+      "accent": "#FFB800"
+    },
+    {
+      "id": "sh.circle-to-square",
+      "name": "Circle to Square",
+      "kind": "shape",
+      "file": "source/sh-01-circle-to-square.html",
+      "description": "Wind-up, a turning morph that overshoots into a pinched square, and back.",
+      "position": {
+        "pageOrder": 41,
+        "pack": "Shape animations",
+        "number": 1,
+        "page": "Morph",
+        "pageIndex": 1,
+        "indexInPage": 1
+      },
+      "tone": "dark",
+      "accent": "#D4FF3A"
+    },
+    {
+      "id": "sh.shape-cycle",
+      "name": "Shape Cycle",
+      "kind": "shape",
+      "file": "source/sh-02-shape-cycle.html",
+      "description": "Circle, triangle, square. Each change melts the corners round and re-sharpens them while the shape winds back, turns and overshoots.",
+      "position": {
+        "pageOrder": 42,
+        "pack": "Shape animations",
+        "number": 2,
+        "page": "Morph",
+        "pageIndex": 1,
+        "indexInPage": 2
+      },
+      "tone": "accent",
+      "accent": "#D4FF3A"
+    },
+    {
+      "id": "sh.blob-morph",
+      "name": "Blob Morph",
+      "kind": "shape",
+      "file": "source/sh-03-blob-morph.html",
+      "description": "An organic body easing between four poses, with slow currents running round its edge.",
+      "position": {
+        "pageOrder": 43,
+        "pack": "Shape animations",
+        "number": 3,
+        "page": "Morph",
+        "pageIndex": 1,
+        "indexInPage": 3
+      },
+      "tone": "light",
+      "accent": "#D4FF3A"
+    },
+    {
+      "id": "sh.split-merge",
+      "name": "Split & Merge",
+      "kind": "shape",
+      "file": "source/sh-04-split-and-merge.html",
+      "description": "One cell divides into two, then four, turns, and is pulled back into one.",
+      "position": {
+        "pageOrder": 44,
+        "pack": "Shape animations",
+        "number": 4,
+        "page": "Morph",
+        "pageIndex": 1,
+        "indexInPage": 4
+      },
+      "tone": "dark",
+      "accent": "#D4FF3A"
+    },
+    {
+      "id": "sh.paper-fold",
+      "name": "Paper Fold",
+      "kind": "shape",
+      "file": "source/sh-05-paper-fold.html",
+      "description": "A sheet seen at an angle folds right over left, then top over bottom, shows its other side, then opens.",
+      "position": {
+        "pageOrder": 45,
+        "pack": "Shape animations",
+        "number": 5,
+        "page": "Morph",
+        "pageIndex": 1,
+        "indexInPage": 5
+      },
+      "tone": "dark",
+      "accent": "#D4FF3A"
+    },
+    {
+      "id": "sh.star-morph",
+      "name": "Star Morph",
+      "kind": "shape",
+      "file": "source/sh-06-star-morph.html",
+      "description": "A pentagon pushes out its points one after another, spins, and pulls them back in.",
+      "position": {
+        "pageOrder": 46,
+        "pack": "Shape animations",
+        "number": 6,
+        "page": "Morph",
+        "pageIndex": 1,
+        "indexInPage": 6
+      },
+      "tone": "accent",
+      "accent": "#D4FF3A"
+    },
+    {
+      "id": "sh.corner-twist",
+      "name": "Corner Twist",
+      "kind": "shape",
+      "file": "source/sh-07-corner-twist.html",
+      "description": "Nested squares turn a quarter at a time, each ring lagging the one outside it, rounding to a circle mid-turn, so the stack wrings like a twisted cloth.",
+      "position": {
+        "pageOrder": 47,
+        "pack": "Shape animations",
+        "number": 7,
+        "page": "Morph",
+        "pageIndex": 1,
+        "indexInPage": 7
+      },
+      "tone": "light",
+      "accent": "#D4FF3A"
+    },
+    {
+      "id": "sh.flip-tiles",
+      "name": "Flip Tiles",
+      "kind": "shape",
+      "file": "source/sh-08-flip-tiles.html",
+      "description": "A 3x3 grid flips tile by tile through six patterns, each wave taking a new route.",
+      "position": {
+        "pageOrder": 48,
+        "pack": "Shape animations",
+        "number": 8,
+        "page": "Morph",
+        "pageIndex": 1,
+        "indexInPage": 8
+      },
+      "tone": "dark",
+      "accent": "#D4FF3A"
+    },
+    {
+      "id": "sh.bounce-drop",
+      "name": "Bounce Drop",
+      "kind": "shape",
+      "file": "source/sh-09-bounce-drop.html",
+      "description": "The ball winds up, leaps out of frame, drops back in and bounces down to rest.",
+      "position": {
+        "pageOrder": 49,
+        "pack": "Shape animations",
+        "number": 9,
+        "page": "Bounce",
+        "pageIndex": 2,
+        "indexInPage": 1
+      },
+      "tone": "dark",
+      "accent": "#FF5A1F"
+    },
+    {
+      "id": "sh.squash-stretch",
+      "name": "Squash & Stretch",
+      "kind": "shape",
+      "file": "source/sh-10-squash-and-stretch.html",
+      "description": "Hop, hop, then a big jump with a front flip. Every take-off and landing is acted.",
+      "position": {
+        "pageOrder": 50,
+        "pack": "Shape animations",
+        "number": 10,
+        "page": "Bounce",
+        "pageIndex": 2,
+        "indexInPage": 2
+      },
+      "tone": "accent",
+      "accent": "#FF5A1F"
+    },
+    {
+      "id": "sh.elastic-pop",
+      "name": "Elastic Pop",
+      "kind": "shape",
+      "file": "source/sh-11-elastic-pop.html",
+      "description": "A seed dot springs in, the shape blooms around it with a jelly wobble, holds, and they pop out in turn. Four shapes, one per beat.",
+      "position": {
+        "pageOrder": 51,
+        "pack": "Shape animations",
+        "number": 11,
+        "page": "Bounce",
+        "pageIndex": 2,
+        "indexInPage": 3
+      },
+      "tone": "light",
+      "accent": "#FF5A1F"
+    },
+    {
+      "id": "sh.pendulum",
+      "name": "Newton's Cradle",
+      "kind": "shape",
+      "file": "source/sh-12-newtons-cradle.html",
+      "description": "Five balls; the outer two trade a pendulum swing and the middle three pass the knock.",
+      "position": {
+        "pageOrder": 52,
+        "pack": "Shape animations",
+        "number": 12,
+        "page": "Bounce",
+        "pageIndex": 2,
+        "indexInPage": 4
+      },
+      "tone": "dark",
+      "accent": "#FF5A1F"
+    },
+    {
+      "id": "sh.jelly-wobble",
+      "name": "Jelly Wobble",
+      "kind": "shape",
+      "file": "source/sh-13-jelly-wobble.html",
+      "description": "A ball smacks the jelly from one side, then the other; it dents, sways and settles.",
+      "position": {
+        "pageOrder": 53,
+        "pack": "Shape animations",
+        "number": 13,
+        "page": "Bounce",
+        "pageIndex": 2,
+        "indexInPage": 5
+      },
+      "tone": "dark",
+      "accent": "#FF5A1F"
+    },
+    {
+      "id": "sh.spin-snap",
+      "name": "Spin Snap",
+      "kind": "shape",
+      "file": "source/sh-14-spin-snap.html",
+      "description": "A leaf shape winds back, snaps a quarter turn, overshoots and settles. Two beats, then a rest.",
+      "position": {
+        "pageOrder": 54,
+        "pack": "Shape animations",
+        "number": 14,
+        "page": "Bounce",
+        "pageIndex": 2,
+        "indexInPage": 6
+      },
+      "tone": "accent",
+      "accent": "#FF5A1F"
+    },
+    {
+      "id": "sh.slide-through",
+      "name": "Slide Through",
+      "kind": "shape",
+      "file": "source/sh-15-slide-through.html",
+      "description": "A capsule shoots in, brakes past its mark and settles back, waits, winds back and shoots out as the next one arrives. Stretch comes from speed, squash from braking.",
+      "position": {
+        "pageOrder": 55,
+        "pack": "Shape animations",
+        "number": 15,
+        "page": "Bounce",
+        "pageIndex": 2,
+        "indexInPage": 7
+      },
+      "tone": "light",
+      "accent": "#FF5A1F"
+    },
+    {
+      "id": "sh.heartbeat",
+      "name": "Heartbeat",
+      "kind": "shape",
+      "file": "source/sh-16-heartbeat.html",
+      "description": "Lub-dub. A sharp beat and a softer echo, each sending out a ripple of the heart.",
+      "position": {
+        "pageOrder": 56,
+        "pack": "Shape animations",
+        "number": 16,
+        "page": "Bounce",
+        "pageIndex": 2,
+        "indexInPage": 8
+      },
+      "tone": "dark",
+      "accent": "#FF5A1F"
+    },
+    {
+      "id": "sh.confetti-burst",
+      "name": "Confetti Burst",
+      "kind": "shape",
+      "file": "source/sh-17-confetti-burst.html",
+      "description": "A core swells, squeezes and pops; confetti flies out, slows on drag, flutters (flip = scaleX by cosine, back face darker), drifts down and fades before the next pop.",
+      "position": {
+        "pageOrder": 57,
+        "pack": "Shape animations",
+        "number": 17,
+        "page": "Burst",
+        "pageIndex": 3,
+        "indexInPage": 1
+      },
+      "tone": "dark",
+      "accent": "#FF6FA8"
+    },
+    {
+      "id": "sh.shape-explosion",
+      "name": "Shape Explosion",
+      "kind": "shape",
+      "file": "source/sh-18-shape-explosion.html",
+      "description": "A shape spins in, winds up and trembles, flashes, then blows into primitives that spin out on drag, drift, and wink out one by one. Circle, square, triangle in turn.",
+      "position": {
+        "pageOrder": 58,
+        "pack": "Shape animations",
+        "number": 18,
+        "page": "Burst",
+        "pageIndex": 3,
+        "indexInPage": 2
+      },
+      "tone": "accent",
+      "accent": "#FF6FA8"
+    },
+    {
+      "id": "sh.firework",
+      "name": "Firework",
+      "kind": "shape",
+      "file": "source/sh-19-firework.html",
+      "description": "A shell climbs and stalls, bursts into drag-slowed streaks around a slower inner ring; gravity bends them into a droop as they burn out. Four shells, colours swap shell to shell.",
+      "position": {
+        "pageOrder": 59,
+        "pack": "Shape animations",
+        "number": 19,
+        "page": "Burst",
+        "pageIndex": 3,
+        "indexInPage": 3
+      },
+      "tone": "light",
+      "accent": "#FF6FA8"
+    },
+    {
+      "id": "sh.bubble-pop",
+      "name": "Bubble Pop",
+      "kind": "shape",
+      "file": "source/sh-20-bubble-pop.html",
+      "description": "Bubbles rise, wobble and sway, swell for a beat, then the skin shatters into arcs and droplets.",
+      "position": {
+        "pageOrder": 60,
+        "pack": "Shape animations",
+        "number": 20,
+        "page": "Burst",
+        "pageIndex": 3,
+        "indexInPage": 4
+      },
+      "tone": "dark",
+      "accent": "#FF6FA8"
+    },
+    {
+      "id": "sh.shockwave",
+      "name": "Shockwave",
+      "kind": "shape",
+      "file": "source/sh-21-shockwave.html",
+      "description": "A ring implodes onto a point (the wind-up), the point slams, three rings blast out, thick at the core and thinning as they spread; a halo of dots is shoved outward and springs back.",
+      "position": {
+        "pageOrder": 61,
+        "pack": "Shape animations",
+        "number": 21,
+        "page": "Burst",
+        "pageIndex": 3,
+        "indexInPage": 5
+      },
+      "tone": "dark",
+      "accent": "#FF6FA8"
+    },
+    {
+      "id": "sh.radial-fan",
+      "name": "Radial Fan",
+      "kind": "shape",
+      "file": "source/sh-22-radial-fan.html",
+      "description": "Twelve leaves, each longer than the last, flick open into a nautilus rosette with spring overshoot, then sweep shut onto the longest leaf. The fan creeps round one leaf per cycle.",
+      "position": {
+        "pageOrder": 62,
+        "pack": "Shape animations",
+        "number": 22,
+        "page": "Burst",
+        "pageIndex": 3,
+        "indexInPage": 6
+      },
+      "tone": "accent",
+      "accent": "#FF6FA8"
+    },
+    {
+      "id": "sh.particle-orbit",
+      "name": "Particle Orbit",
+      "kind": "shape",
+      "file": "source/sh-23-particle-orbit.html",
+      "description": "An orrery. Particles on three tilted orbits (inner ones faster) pass in front of and behind the core; nearer means bigger and stronger. Tapered tails follow the paths.",
+      "position": {
+        "pageOrder": 63,
+        "pack": "Shape animations",
+        "number": 23,
+        "page": "Burst",
+        "pageIndex": 3,
+        "indexInPage": 7
+      },
+      "tone": "light",
+      "accent": "#FF6FA8"
+    },
+    {
+      "id": "sh.spiral-out",
+      "name": "Spiral Out",
+      "kind": "shape",
+      "file": "source/sh-24-spiral-out.html",
+      "description": "Three arms of dots stream from the centre, curling as they travel, growing, then dissolving.",
+      "position": {
+        "pageOrder": 64,
+        "pack": "Shape animations",
+        "number": 24,
+        "page": "Burst",
+        "pageIndex": 3,
+        "indexInPage": 8
+      },
+      "tone": "dark",
+      "accent": "#FF6FA8"
+    },
+    {
+      "id": "sh.domino-fall",
+      "name": "Domino Fall",
+      "kind": "shape",
+      "file": "source/sh-25-domino-fall.html",
+      "description": "Ten dominoes: the first rocks back, the row topples in a cascade and the last one bounces flat, then it all rewinds. One cycle every 6 s.",
+      "position": {
+        "pageOrder": 65,
+        "pack": "Shape animations",
+        "number": 25,
+        "page": "Rhythm",
+        "pageIndex": 4,
+        "indexInPage": 1
+      },
+      "tone": "dark",
+      "accent": "#5CC8FF"
+    },
+    {
+      "id": "sh.wave-dots",
+      "name": "Wave Dots",
+      "kind": "shape",
+      "file": "source/sh-26-wave-dots.html",
+      "description": "A pulse runs along a row of dots, each answering like a damped spring: a small dip (anticipation), a rise with scale, an undershoot and a settle (follow-through). Pulses alternate direction every 2 s.",
+      "position": {
+        "pageOrder": 66,
+        "pack": "Shape animations",
+        "number": 26,
+        "page": "Rhythm",
+        "pageIndex": 4,
+        "indexInPage": 2
+      },
+      "tone": "accent",
+      "accent": "#5CC8FF"
+    },
+    {
+      "id": "sh.grid-cascade",
+      "name": "Grid Cascade",
+      "kind": "shape",
+      "file": "source/sh-27-grid-cascade.html",
+      "description": "A 5 x 5 grid; a diagonal wave turns each square a quarter turn, dips its scale and flips its colour at the smallest point. Each wave ends in the corner where the next one starts, so it ping-pongs (8 waves per loop).",
+      "position": {
+        "pageOrder": 67,
+        "pack": "Shape animations",
+        "number": 27,
+        "page": "Rhythm",
+        "pageIndex": 4,
+        "indexInPage": 3
+      },
+      "tone": "light",
+      "accent": "#5CC8FF"
+    },
+    {
+      "id": "sh.equalizer",
+      "name": "Equalizer",
+      "kind": "shape",
+      "file": "source/sh-28-equalizer.html",
+      "description": "120 BPM: one 2 s bar = 16 sixteenths; the 12 s loop is six bars with a fill at the end. Kick drives the low bands, snare the mids, hats the highs, an offbeat lead walks across the middle. Fast attack, slow release, and peak caps that hold, then fall with gravity.",
+      "position": {
+        "pageOrder": 68,
+        "pack": "Shape animations",
+        "number": 28,
+        "page": "Rhythm",
+        "pageIndex": 4,
+        "indexInPage": 4
+      },
+      "tone": "dark",
+      "accent": "#5CC8FF"
+    },
+    {
+      "id": "sh.shape-parade",
+      "name": "Shape Parade",
+      "kind": "shape",
+      "file": "source/sh-29-shape-parade.html",
+      "description": "Circle, square, triangle, hexagon march left to right. Every hop: crouch, stretch on take-off, tumble by the shape's own symmetry in the air, squash on landing. The hops ripple back from the leader like a conga.",
+      "position": {
+        "pageOrder": 69,
+        "pack": "Shape animations",
+        "number": 29,
+        "page": "Rhythm",
+        "pageIndex": 4,
+        "indexInPage": 5
+      },
+      "tone": "dark",
+      "accent": "#5CC8FF"
+    },
+    {
+      "id": "sh.stack-up",
+      "name": "Stack Up",
+      "kind": "shape",
+      "file": "source/sh-30-stack-up.html",
+      "description": "Five blocks drop under gravity and stack; each impact squashes the block and ripples down the stack. Then the stack is dealt off, top first, alternating sides, and the next drop is already falling.",
+      "position": {
+        "pageOrder": 70,
+        "pack": "Shape animations",
+        "number": 30,
+        "page": "Rhythm",
+        "pageIndex": 4,
+        "indexInPage": 6
+      },
+      "tone": "accent",
+      "accent": "#5CC8FF"
+    },
+    {
+      "id": "sh.stair-hop",
+      "name": "Stair Hop",
+      "kind": "shape",
+      "file": "source/sh-31-stair-hop.html",
+      "description": "A ball climbs a floating staircase: crouch, arc, squash on each tread. The camera eases after it one step per hop; new steps pop in at the top, old ones pop out at the bottom.",
+      "position": {
+        "pageOrder": 71,
+        "pack": "Shape animations",
+        "number": 31,
+        "page": "Rhythm",
+        "pageIndex": 4,
+        "indexInPage": 7
+      },
+      "tone": "light",
+      "accent": "#5CC8FF"
+    },
+    {
+      "id": "sh.loader-dots",
+      "name": "Loader Dots",
+      "kind": "shape",
+      "file": "source/sh-32-loader-dots.html",
+      "description": "Three dots jump in sequence: crouch, stretch, round at the apex, stretch, squash, a little wobble to settle. Each takes off while the previous is still rising.",
+      "position": {
+        "pageOrder": 72,
+        "pack": "Shape animations",
+        "number": 32,
+        "page": "Rhythm",
+        "pageIndex": 4,
+        "indexInPage": 8
+      },
+      "tone": "dark",
+      "accent": "#5CC8FF"
+    },
+    {
+      "id": "sh.squiggle-draw",
+      "name": "Squiggle Draw",
+      "kind": "shape",
+      "file": "source/sh-33-squiggle-draw.html",
+      "description": "A four-wave sine. The line travels through it, then the next pass comes back the other way.",
+      "position": {
+        "pageOrder": 73,
+        "pack": "Shape animations",
+        "number": 33,
+        "page": "Draw",
+        "pageIndex": 5,
+        "indexInPage": 1
+      },
+      "tone": "dark",
+      "accent": "#33E0A1"
+    },
+    {
+      "id": "sh.circle-draw",
+      "name": "Circle Draw",
+      "kind": "shape",
+      "file": "source/sh-34-circle-draw.html",
+      "description": "A ring drawn by a dot pen; it clicks shut, then the pen erases it. The whole turn rotates once per loop.",
+      "position": {
+        "pageOrder": 74,
+        "pack": "Shape animations",
+        "number": 34,
+        "page": "Draw",
+        "pageIndex": 5,
+        "indexInPage": 2
+      },
+      "tone": "accent",
+      "accent": "#33E0A1"
+    },
+    {
+      "id": "sh.check-draw",
+      "name": "Check Draw",
+      "kind": "shape",
+      "file": "source/sh-35-check-draw.html",
+      "description": "Ring draws, a disc blooms inside, the check snaps in with a pop, everything trims out.",
+      "position": {
+        "pageOrder": 75,
+        "pack": "Shape animations",
+        "number": 35,
+        "page": "Draw",
+        "pageIndex": 5,
+        "indexInPage": 3
+      },
+      "tone": "light",
+      "accent": "#33E0A1"
+    },
+    {
+      "id": "sh.underline-swipe",
+      "name": "Underline Swipe",
+      "kind": "shape",
+      "file": "source/sh-36-underline-swipe.html",
+      "description": "The stroke swipes in at page weight, swells into a bold bar on a spring, holds, thins (anticipation) and whips off to the right.",
+      "position": {
+        "pageOrder": 76,
+        "pack": "Shape animations",
+        "number": 36,
+        "page": "Draw",
+        "pageIndex": 5,
+        "indexInPage": 4
+      },
+      "tone": "dark",
+      "accent": "#33E0A1"
+    },
+    {
+      "id": "sh.arrow-draw",
+      "name": "Arrow Draw",
+      "kind": "shape",
+      "file": "source/sh-37-arrow-draw.html",
+      "description": "A clean circular arc; the folded head rides the tip and springs open when it lands.",
+      "position": {
+        "pageOrder": 77,
+        "pack": "Shape animations",
+        "number": 37,
+        "page": "Draw",
+        "pageIndex": 5,
+        "indexInPage": 5
+      },
+      "tone": "dark",
+      "accent": "#33E0A1"
+    },
+    {
+      "id": "sh.spirograph",
+      "name": "Spirograph",
+      "kind": "shape",
+      "file": "source/sh-38-spirograph.html",
+      "description": "A nine-petal hypotrochoid. The whole figure sits as a faint hairline; the pen inks it at full weight and the ink fades back to the hairline behind it. One full trace per loop.",
+      "position": {
+        "pageOrder": 78,
+        "pack": "Shape animations",
+        "number": 38,
+        "page": "Draw",
+        "pageIndex": 5,
+        "indexInPage": 6
+      },
+      "tone": "accent",
+      "accent": "#33E0A1"
+    },
+    {
+      "id": "sh.path-follow",
+      "name": "Path Follow",
+      "kind": "shape",
+      "file": "source/sh-39-path-follow.html",
+      "description": "A dot runs a rounded-square track in four eased legs; its comet tail stretches with speed.",
+      "position": {
+        "pageOrder": 79,
+        "pack": "Shape animations",
+        "number": 39,
+        "page": "Draw",
+        "pageIndex": 5,
+        "indexInPage": 7
+      },
+      "tone": "light",
+      "accent": "#33E0A1"
+    },
+    {
+      "id": "sh.infinity-draw",
+      "name": "Infinity Draw",
+      "kind": "shape",
+      "file": "source/sh-40-infinity-draw.html",
+      "description": "A lemniscate in two colours: a paper stroke leads the draw-on and trails the trim-off of the mint one.",
+      "position": {
+        "pageOrder": 80,
+        "pack": "Shape animations",
+        "number": 40,
+        "page": "Draw",
+        "pageIndex": 5,
+        "indexInPage": 8
+      },
+      "tone": "dark",
+      "accent": "#33E0A1"
+    }
+  ]
+}

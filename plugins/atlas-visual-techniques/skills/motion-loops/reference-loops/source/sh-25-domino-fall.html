@@ -1,0 +1,163 @@
+<!doctype html>
+<!--
+  25 Domino Fall
+  Ten dominoes: the first rocks back, the row topples in a cascade and the last one bounces flat, then
+  it all rewinds. One cycle every 6 s.
+
+  40 Shape Animations for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>25 Domino Fall</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the dark version from the pack).
+const P = {
+  bg: '#161616',  // background
+  fg: '#5CC8FF',  // main colour
+  fg2: '#F2EFE9', // second colour
+  mid: '#2F5468', // between bg and fg
+};
+
+// ---------- Helpers ----------
+
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const mod = (x, m) => ((x % m) + m) % m;
+
+// Progress 0..1 of a window [a, b] inside a 0..1 phase.
+const win = (p, a, b) => clamp((p - a) / (b - a));
+
+const ease = {
+  inOutSine: (k) => -(Math.cos(Math.PI * k) - 1) / 2,
+  inOutCubic: (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2),
+};
+
+const roundRect = (ctx, x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2))); };
+
+// Corners of a domino (thickness T, height H, bottom-right corner at bx on the floor `base`) rotated by phi.
+// phi >= 0 tips right about the bottom-right corner; phi < 0 rocks back about the bottom-left corner.
+const domQuad = (bx, T, H, base, phi) => {
+  const c = Math.cos(phi), s = Math.sin(phi);
+  const px = phi >= 0 ? bx : bx - T;
+  const loc = phi >= 0 ? [[0, 0], [-T, 0], [-T, -H], [0, -H]] : [[T, 0], [0, 0], [0, -H], [T, -H]];
+  return loc.map(([x, y]) => [px + x * c - y * s, base + x * s + y * c]);
+};
+
+// Separating-axis test for two convex quads.
+const overlap = (A, B) => {
+  for (const Q of [A, B]) for (let i = 0; i < 4; i++) {
+    const [x1, y1] = Q[i], [x2, y2] = Q[(i + 1) % 4], nx = y2 - y1, ny = x1 - x2;
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const [x, y] of A) { const d = x * nx + y * ny; if (d < a0) a0 = d; if (d > a1) a1 = d; }
+    for (const [x, y] of B) { const d = x * nx + y * ny; if (d < b0) b0 = d; if (d > b1) b1 = d; }
+    if (a1 <= b0 || b1 <= a0) return false;
+  }
+  return true;
+};
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100, cx = w / 2;
+  const N = 10, H = 24 * u, T = 4 * u, D = 8.5 * u, base = h / 2 + 13 * u;
+  const x0 = cx - 50 * u; // left face of the first domino
+  const bxs = Array.from({ length: N }, (_, i) => x0 + i * D + T);
+  // Free fall of a pushed domino: phi = w0*tau + c*tau^2. Each one starts when the previous reaches contact.
+  const W0 = 0.8, C = 2.2, PHC = Math.asin((D - T) / H);
+  const DT = (-W0 + Math.sqrt(W0 * W0 + 4 * C * PHC)) / (2 * C);
+  const TF = (-W0 + Math.sqrt(W0 * W0 + 4 * C * (Math.PI / 2))) / (2 * C);
+  const free = (tau, last) => {
+    if (tau <= 0) return 0;
+    if (tau < TF || !last) return Math.min(Math.PI / 2, W0 * tau + C * tau * tau);
+    const x = tau - TF; // the last one lands flat and bounces twice
+    return Math.PI / 2 - (x < 0.14 ? 0.08 * Math.sin((Math.PI * x) / 0.14) : x < 0.22 ? 0.02 * Math.sin((Math.PI * (x - 0.14)) / 0.08) : 0);
+  };
+  // Timeline (6 s): hold, rock back, cascade, hold, rewind, hold.
+  const s = mod(t, 6);
+  const SET = 2.45;
+  let sig = 0, rock = 0;
+  if (s < 0.45) rock = -0.075 * Math.sin(Math.PI * ease.inOutSine(win(s, 0.08, 0.45)));
+  else if (s < 3.3) sig = Math.min(SET, s - 0.45);
+  else sig = SET * (1 - ease.inOutCubic(win(s, 3.3, 5.15)));
+  // Solve the chain right to left: each domino falls freely but cannot pass through its neighbour.
+  const phi = new Array(N);
+  phi[N - 1] = free(sig - (N - 1) * DT, true);
+  for (let i = N - 2; i >= 0; i--) {
+    let f = free(sig - i * DT, false);
+    if (f > 0) {
+      const B = domQuad(bxs[i + 1], T, H, base, phi[i + 1]);
+      if (overlap(domQuad(bxs[i], T, H, base, f), B)) {
+        let lo = 0, hi = f;
+        for (let k = 0; k < 18; k++) { const m = (lo + hi) / 2; overlap(domQuad(bxs[i], T, H, base, m), B) ? (hi = m) : (lo = m); }
+        f = lo;
+      }
+    }
+    phi[i] = f;
+  }
+  if (rock < 0) phi[0] = rock;
+  // Floor.
+  ctx.fillStyle = P.mid;
+  ctx.fillRect(x0 - 5 * u, base, (N - 1) * D + T + H + 9 * u, 0.5 * u);
+  for (let i = 0; i < N; i++) {
+    const a = phi[i];
+    ctx.save();
+    ctx.translate(a >= 0 ? bxs[i] : bxs[i] - T, base); ctx.rotate(a);
+    ctx.fillStyle = i === 0 ? P.fg2 : P.fg;
+    roundRect(ctx, a >= 0 ? -T : 0, -H, T, H, 0.9 * u); ctx.fill();
+    ctx.restore();
+  }
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+<!doctype html>
+<!--
+  31 Confetti Fall
+  Flat paper pieces tumbling down, each flipping in 3D (scaleX by cosine).
+
+  40 Motion Backgrounds for AI video
+  Made in code with Claude Opus 5.5 for Scenario · scenario.com
+
+  How to use: open this file in a browser. Change the colours in P and the size in W and H.
+  It loops every 12 seconds. Space pauses. Add ?t=4.5 to the address to show one frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>31 Confetti Fall</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas></canvas>
+<script>
+const W = 1920, H = 1080; // size in pixels
+
+// Colours (the light version from the pack).
+const P = {
+  bg: '#F2EFE9',  // background
+  fg: '#0F0F0F',  // main colour
+  fg2: '#A99BFF', // second colour
+};
+
+// ---------- Helpers ----------
+
+const TAU = Math.PI * 2;
+const lerp = (a, b, k) => a + (b - a) * k;
+const mod = (x, m) => ((x % m) + m) % m;
+
+// Deterministic hash randoms. Never use Math.random in a tile.
+const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123; return s - Math.floor(s); };
+
+const rand = (i, salt = 0) => hash(i * 12.9898 + salt * 78.233 + 0.5);
+
+// Colour helpers (hex or rgb() strings in, css strings out).
+// Accepts '#rgb', '#rrggbb' or 'rgb(r,g,b)' / 'rgba(r,g,b,a)'.
+const hexToRgb = (h) => {
+  if (h.startsWith('rgb')) return h.slice(h.indexOf('(') + 1, h.indexOf(')')).split(',').slice(0, 3).map((v) => Math.round(parseFloat(v)));
+  h = h.replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+const mixColor = (h1, h2, k) => { const a = hexToRgb(h1), b = hexToRgb(h2); const c = a.map((v, i) => Math.round(lerp(v, b[i], k))); return `rgb(${c[0]},${c[1]},${c[2]})`; };
+
+// ---------- The tile ----------
+// One frame at time t (seconds, 0 to 12). w and h are the size, P the colours.
+
+function draw(ctx, w, h, t, P) {
+  const u = h / 100, asp = w / h;
+  const n = Math.round(asp * 19);
+  const backB = mixColor(P.fg2, P.fg, 0.2);
+  const flips = [1.5, 2, 3];
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < n; i++) {
+    const near = rand(i, 1) < 0.45;
+    if (near !== (pass === 1)) continue; // far layer first
+    const sz = (near ? lerp(8.5, 10.5, rand(i, 2)) : lerp(5.2, 6.4, rand(i, 2))) * u;
+    const wraps = near ? 2 : 1;
+    const span = h + 26 * u;
+    const y = mod(rand(i, 3) * span + (wraps * span * t) / 12, span) - 13 * u;
+    const sway = Math.sin(TAU * (t / 3) * (rand(i, 4) < 0.5 ? 1 : 2) + rand(i, 5) * TAU) * 2.5 * u;
+    const x = ((i + 0.15 + rand(i, 6) * 0.7) / n) * (w + 8 * u) - 4 * u + sway;
+    const fp = flips[Math.floor(rand(i, 7) * 3)];
+    const fl = Math.cos(TAU * (t / fp) + rand(i, 8) * TAU);
+    const tilt = rand(i, 9) * TAU + Math.sin(TAU * (t / 6) + rand(i, 10) * TAU) * 0.6;
+    const lilac = rand(i, 11) < 0.5;
+    ctx.fillStyle = lilac ? (fl >= 0 ? P.fg2 : backB) : P.fg;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(tilt); ctx.scale(Math.max(0.1, Math.abs(fl)), 1);
+    ctx.beginPath();
+    if (rand(i, 12) < 0.72) ctx.rect(-sz * 0.4, -sz * 0.8, sz * 0.8, sz * 1.6);
+    else ctx.arc(0, 0, sz * 0.62, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// ---------- Runner ----------
+// The canvas is W x H (times the screen pixel ratio, for sharpness), scaled by CSS to fit the window.
+// window.__draw(t) renders the frame at t seconds; ?t=<seconds> in the address shows only that frame.
+const canvas = document.querySelector('canvas');
+const ratio = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * ratio);
+canvas.height = Math.round(H * ratio);
+const context = canvas.getContext('2d');
+document.body.style.background = P.bg;
+
+window.__draw = (t) => {
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.fillStyle = P.bg;
+  context.fillRect(0, 0, W, H);
+  context.save();
+  context.beginPath();
+  draw(context, W, H, ((t % 12) + 12) % 12, P);
+  context.restore();
+};
+
+const still = new URLSearchParams(location.search).get('t');
+if (still !== null) {
+  window.__draw(parseFloat(still) || 0);
+} else {
+  let time = 0, last = performance.now(), paused = false;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  });
+  requestAnimationFrame(function frame(now) {
+    if (!paused) time += (now - last) / 1000;
+    last = now;
+    window.__draw(time % 12);
+    requestAnimationFrame(frame);
+  });
+}
+</script>
+</body>
+</html>
